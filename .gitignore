@@ -251,3 +251,6 @@ mcp-needs-auth-cache.json
 
 node_modules/
 dist/
+
+# Informes de la copia de datos SQL Server -> PostgreSQL (spec 009)
+migration-reports/

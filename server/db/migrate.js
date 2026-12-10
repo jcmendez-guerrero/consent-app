@@ -1,40 +1,23 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getPool, sql } from "./pool.js";
+import { getPool } from "./pool.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(__dirname, "migrations");
 
-async function ensureMigrationsTable(pool) {
-  await pool.request().query(`
-    IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = '__migrations')
-    CREATE TABLE dbo.__migrations (
-      filename NVARCHAR(255) NOT NULL PRIMARY KEY,
-      applied_en DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME()
-    )
-  `);
-}
-
-async function appliedMigrations(pool) {
-  const result = await pool
-    .request()
-    .query("SELECT filename FROM dbo.__migrations");
-  return new Set(result.recordset.map((r) => r.filename));
-}
-
-// mssql no entiende el separador de lote "GO" (es una directiva de sqlcmd/SSMS, no T-SQL).
-function splitBatches(fileContents) {
-  return fileContents
-    .split(/^\s*GO\s*$/im)
-    .map((batch) => batch.trim())
-    .filter(Boolean);
-}
-
 async function run() {
   const pool = await getPool();
-  await ensureMigrationsTable(pool);
-  const applied = await appliedMigrations(pool);
+  const client = await pool.connect();
+
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS __migrations (
+      filename varchar(255) PRIMARY KEY,
+      applied_en timestamptz(3) NOT NULL DEFAULT now()
+    )
+  `);
+  const result = await client.query("SELECT filename FROM __migrations");
+  const applied = new Set(result.rows.map((r) => r.filename));
 
   const files = readdirSync(migrationsDir)
     .filter((f) => f.endsWith(".sql"))
@@ -47,27 +30,24 @@ async function run() {
     }
     console.log(`aplicando ${file}...`);
     const contents = readFileSync(path.join(migrationsDir, file), "utf8");
-    const batches = splitBatches(contents);
 
-    const transaction = new sql.Transaction(pool);
-    await transaction.begin();
+    await client.query("BEGIN");
     try {
-      for (const batch of batches) {
-        await new sql.Request(transaction).query(batch);
-      }
-      await new sql.Request(transaction)
-        .input("filename", sql.NVarChar, file)
-        .query("INSERT INTO dbo.__migrations (filename) VALUES (@filename)");
-      await transaction.commit();
+      await client.query(contents);
+      await client.query("INSERT INTO __migrations (filename) VALUES ($1)", [
+        file,
+      ]);
+      await client.query("COMMIT");
       console.log(`  ✓ ${file}`);
     } catch (err) {
-      await transaction.rollback();
+      await client.query("ROLLBACK");
       throw err;
     }
   }
 
   console.log("Migraciones al día.");
-  process.exit(0);
+  client.release();
+  await pool.end();
 }
 
 run().catch((err) => {

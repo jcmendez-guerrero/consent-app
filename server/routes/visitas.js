@@ -19,7 +19,7 @@ router.get("/", async (req, res, next) => {
   try {
     const pool = await getPool();
     const request = pool.request();
-    let query = `SELECT ${VISITA_COLS_SIN_FIRMAS} FROM dbo.visitas`;
+    let query = `SELECT ${VISITA_COLS_SIN_FIRMAS} FROM visitas`;
     if (req.query.estado) {
       request.input("estado", sql.NVarChar, req.query.estado);
       query += " WHERE estado = @estado";
@@ -39,7 +39,7 @@ router.get("/:id", async (req, res, next) => {
     const result = await pool
       .request()
       .input("id", sql.NVarChar, req.params.id)
-      .query("SELECT * FROM dbo.visitas WHERE id = @id");
+      .query("SELECT * FROM visitas WHERE id = @id");
     if (!result.recordset.length) {
       return res.status(404).json({ error: "Visita no encontrada" });
     }
@@ -68,7 +68,7 @@ router.post("/", async (req, res, next) => {
     const consentimiento = await new sql.Request(transaction)
       .input("mascota_id", sql.NVarChar, v.mascota_id)
       .query(
-        "SELECT TOP 1 id FROM dbo.consentimientos WHERE mascota_id = @mascota_id AND estado = 'aceptado' AND revocado IS NULL",
+        "SELECT id FROM consentimientos WHERE mascota_id = @mascota_id AND estado = 'aceptado' AND revocado IS NULL LIMIT 1",
       );
     if (!consentimiento.recordset.length) {
       await transaction.rollback();
@@ -88,7 +88,7 @@ router.post("/", async (req, res, next) => {
     await transaction.commit();
     res.status(201).json({ id });
   } catch (err) {
-    if (transaction && transaction._aborted === false) {
+    if (transaction) {
       try {
         await transaction.rollback();
       } catch (_) {
@@ -113,8 +113,8 @@ router.post("/:id/inicio", async (req, res, next) => {
       .request()
       .input("id", sql.NVarChar, req.params.id)
       .input("hora", sql.Char(5), hora_inicio_servicio).query(`
-        UPDATE dbo.visitas
-        SET hora_inicio_servicio = @hora, actualizado_en = SYSUTCDATETIME()
+        UPDATE visitas
+        SET hora_inicio_servicio = @hora, actualizado_en = now()
         WHERE id = @id
       `);
     if (!result.rowsAffected[0]) {
@@ -240,7 +240,7 @@ router.put("/:id", async (req, res, next) => {
         sql.Char(5),
         v.hora_inicio_servicio !== undefined ? v.hora_inicio_servicio : null,
       ).query(`
-        UPDATE dbo.visitas SET
+        UPDATE visitas SET
           estado = @estado, servicios = @servicios, tratamiento = @tratamiento, precio = @precio,
           hallazgos_ingreso = @hallazgos_ingreso, hallazgos_entrega = @hallazgos_entrega,
           notas_ingreso = @notas_ingreso, hora_ingreso = @hora_ingreso,
@@ -259,7 +259,7 @@ router.put("/:id", async (req, res, next) => {
           duracion_estimada_min = COALESCE(@duracion_estimada_min, duracion_estimada_min),
           comportamiento_declarado = COALESCE(@comportamiento_declarado, comportamiento_declarado),
           hora_inicio_servicio = COALESCE(@hora_inicio_servicio, hora_inicio_servicio),
-          actualizado_en = SYSUTCDATETIME()
+          actualizado_en = now()
         WHERE id = @id
       `);
     if (!result.rowsAffected[0]) {
@@ -276,7 +276,7 @@ async function getVisitaConRecargos(pool, visitaId) {
   const res = await pool
     .request()
     .input("id", sql.NVarChar, visitaId)
-    .query("SELECT * FROM dbo.visitas WHERE id = @id");
+    .query("SELECT * FROM visitas WHERE id = @id");
   if (!res.recordset.length)
     return { errorStatus: 404, message: "Visita no encontrada" };
   const visita = res.recordset[0];
@@ -327,7 +327,7 @@ router.post("/:id/contactos", async (req, res, next) => {
       .input("persona", sql.NVarChar, persona)
       .input("resultado", sql.NVarChar, resultado)
       .input("nota", sql.NVarChar, nota || null).query(`
-        INSERT INTO dbo.visita_contactos
+        INSERT INTO visita_contactos
           (id, visita_id, motivo, canal, fecha_hora, persona, resultado, nota)
         VALUES
           (@id, @visita_id, @motivo, @canal, @fecha_hora, @persona, @resultado, @nota)
@@ -370,7 +370,7 @@ router.post("/:id/cargos", async (req, res, next) => {
         .request()
         .input("visita_id", sql.NVarChar, visita.id)
         .query(
-          "SELECT id FROM dbo.visita_cargos WHERE visita_id = @visita_id AND tipo = 'manipulacion'",
+          "SELECT id FROM visita_cargos WHERE visita_id = @visita_id AND tipo = 'manipulacion'",
         );
       if (prev.recordset.length > 0) {
         return res
@@ -389,7 +389,7 @@ router.post("/:id/cargos", async (req, res, next) => {
         .input("visita_id", sql.NVarChar, visita.id)
         .input("contacto_id", sql.NVarChar, contacto_id)
         .query(
-          "SELECT id, resultado FROM dbo.visita_contactos WHERE id = @contacto_id AND visita_id = @visita_id",
+          "SELECT id, resultado FROM visita_contactos WHERE id = @contacto_id AND visita_id = @visita_id",
         );
       if (!ctcRes.recordset.length) {
         return res.status(400).json({
@@ -424,7 +424,7 @@ router.post("/:id/cargos", async (req, res, next) => {
         .input("respuesta", sql.NVarChar, respuesta)
         .input("contacto_id", sql.NVarChar, ctc.id)
         .input("creado_por", sql.NVarChar, currentUser(req)).query(`
-          INSERT INTO dbo.visita_cargos
+          INSERT INTO visita_cargos
             (id, visita_id, tipo, descripcion, importe, origen, receta_referencia, respuesta, contacto_id, creado_por)
           VALUES
             (@id, @visita_id, @tipo, @descripcion, @importe, @origen, @receta_referencia, @respuesta, @contacto_id, @creado_por)
@@ -466,7 +466,7 @@ router.post("/:id/cargos", async (req, res, next) => {
         .input("respuesta", sql.NVarChar, "acordado_ingreso")
         .input("contacto_id", sql.NVarChar, null)
         .input("creado_por", sql.NVarChar, currentUser(req)).query(`
-          INSERT INTO dbo.visita_cargos
+          INSERT INTO visita_cargos
             (id, visita_id, tipo, descripcion, importe, origen, receta_referencia, respuesta, contacto_id, creado_por)
           VALUES
             (@id, @visita_id, @tipo, @descripcion, @importe, @origen, @receta_referencia, @respuesta, @contacto_id, @creado_por)
@@ -492,7 +492,7 @@ router.post("/:id/cargos", async (req, res, next) => {
         .input("visita_id", sql.NVarChar, visita.id)
         .input("contacto_id", sql.NVarChar, contacto_id)
         .query(
-          "SELECT id, resultado FROM dbo.visita_contactos WHERE id = @contacto_id AND visita_id = @visita_id",
+          "SELECT id, resultado FROM visita_contactos WHERE id = @contacto_id AND visita_id = @visita_id",
         );
       if (!ctcRes.recordset.length) {
         return res
@@ -528,7 +528,7 @@ router.post("/:id/cargos", async (req, res, next) => {
         .input("respuesta", sql.NVarChar, "aceptado")
         .input("contacto_id", sql.NVarChar, contacto_id)
         .input("creado_por", sql.NVarChar, currentUser(req)).query(`
-          INSERT INTO dbo.visita_cargos
+          INSERT INTO visita_cargos
             (id, visita_id, tipo, descripcion, importe, origen, receta_referencia, respuesta, contacto_id, creado_por)
           VALUES
             (@id, @visita_id, @tipo, @descripcion, @importe, @origen, @receta_referencia, @respuesta, @contacto_id, @creado_por)
@@ -558,8 +558,8 @@ router.post("/:id/parasitos", async (req, res, next) => {
         .request()
         .input("id", sql.NVarChar, visita.id)
         .input("detectados", sql.Bit, !!detectados).query(`
-          UPDATE dbo.visitas
-          SET parasitos_detectados = @detectados, actualizado_en = SYSUTCDATETIME()
+          UPDATE visitas
+          SET parasitos_detectados = @detectados, actualizado_en = now()
           WHERE id = @id
         `);
       return res.status(204).end();
@@ -574,7 +574,7 @@ router.post("/:id/parasitos", async (req, res, next) => {
         .request()
         .input("visita_id", sql.NVarChar, visita.id)
         .query(
-          "SELECT id FROM dbo.visita_cargos WHERE visita_id = @visita_id AND tipo = 'parasitos' AND respuesta = 'aceptado'",
+          "SELECT id FROM visita_cargos WHERE visita_id = @visita_id AND tipo = 'parasitos' AND respuesta = 'aceptado'",
         );
       if (!cargoRes.recordset.length) {
         return res.status(409).json({
@@ -595,9 +595,9 @@ router.post("/:id/parasitos", async (req, res, next) => {
       .input("id", sql.NVarChar, visita.id)
       .input("decision", sql.NVarChar, decision)
       .input("motivo", sql.NVarChar, motivo?.trim() || null).query(`
-        UPDATE dbo.visitas
-        SET parasitos_detectados = 1, parasitos_decision = @decision, parasitos_motivo = @motivo,
-            actualizado_en = SYSUTCDATETIME()
+        UPDATE visitas
+        SET parasitos_detectados = true,parasitos_decision = @decision, parasitos_motivo = @motivo,
+            actualizado_en = now()
         WHERE id = @id
       `);
 
@@ -643,7 +643,7 @@ router.post("/:id/interrupcion", async (req, res, next) => {
         .request()
         .input("visita_id", sql.NVarChar, visita.id)
         .query(
-          "SELECT id FROM dbo.visita_cargos WHERE visita_id = @visita_id AND tipo = 'manipulacion' AND respuesta IN ('rechazado', 'no_localizado')",
+          "SELECT id FROM visita_cargos WHERE visita_id = @visita_id AND tipo = 'manipulacion' AND respuesta IN ('rechazado', 'no_localizado')",
         );
       if (!cargoRes.recordset.length) {
         return res.status(409).json({
@@ -679,10 +679,10 @@ router.post("/:id/interrupcion", async (req, res, next) => {
       .input("motivo", sql.NVarChar, motivo.trim())
       .input("hora_interrupcion", sql.Char(5), hora_interrupcion)
       .input("importe_retenido", sql.Decimal(8, 2), val.esperado).query(`
-        UPDATE dbo.visitas
-        SET interrumpida = 1, interrupcion_causa = @causa, interrupcion_motivo = @motivo,
+        UPDATE visitas
+        SET interrumpida = true,interrupcion_causa = @causa, interrupcion_motivo = @motivo,
             hora_interrupcion = @hora_interrupcion, importe_retenido = @importe_retenido,
-            actualizado_en = SYSUTCDATETIME()
+            actualizado_en = now()
         WHERE id = @id
       `);
 

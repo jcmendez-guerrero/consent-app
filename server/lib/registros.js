@@ -91,7 +91,7 @@ export async function insertarConsentimiento(crearRequest, c, usuario) {
     .input("firma_sesion_id", sql.NVarChar, c.firma_sesion_id || null)
     .input("firma_grupo_id", sql.NVarChar, c.firma_grupo_id || null)
     .input("creado_por", sql.NVarChar, usuario).query(`
-      INSERT INTO dbo.consentimientos
+      INSERT INTO consentimientos
         (id, cliente_id, mascota_id, fecha, firma_tipo, firma, firma_tienda, clausulas_respuestas, estado,
          condiciones_preexistentes, condiciones_preexistentes_otras, autoriza_fotos,
          autoriza_comunicaciones, legal_version, legal_hash, formato_aceptacion, legal_hashes, firma_sesion_id,
@@ -158,7 +158,7 @@ export async function insertarVisita(crearRequest, v, validado, usuario) {
     .input("firma_grupo_id", sql.NVarChar, v.firma_grupo_id || null)
     .input("firma_unica_hash", sql.Char(64), v.firma_unica_hash || null)
     .input("creado_por", sql.NVarChar, usuario).query(`
-      INSERT INTO dbo.visitas
+      INSERT INTO visitas
         (id, mascota_id, fecha, estado, servicios, tratamiento, precio, hallazgos_ingreso,
          hallazgos_entrega, notas_ingreso, hora_ingreso, clausulas_respuesta_condiciones,
          firma_ingreso_tipo, firma_ingreso_data, firma_tienda_ingreso, autoriza_fotos_redes,
@@ -190,7 +190,7 @@ export async function insertarVisita(crearRequest, v, validado, usuario) {
       .input("respuesta", sql.NVarChar, "acordado_ingreso")
       .input("contacto_id", sql.NVarChar, null)
       .input("creado_por", sql.NVarChar, usuario).query(`
-        INSERT INTO dbo.visita_cargos
+        INSERT INTO visita_cargos
           (id, visita_id, tipo, descripcion, importe, origen, receta_referencia, respuesta, contacto_id, creado_por)
         VALUES
           (@id, @visita_id, @tipo, @descripcion, @importe, @origen, @receta_referencia, @respuesta, @contacto_id, @creado_por)

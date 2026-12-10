@@ -3,6 +3,10 @@
 Instrucciones para desplegar y mantener la app en Azure App Service con Azure SQL
 Database. Reflejan exactamente el despliegue ya realizado en el entorno actual.
 
+> **Migración a PostgreSQL en curso (spec 009).** El código de esta rama solo funciona con PostgreSQL.
+> No lo despliegues en producción antes del corte (sección 5): con la configuración `SQL_*` actual la
+> app dejaría de funcionar. La versión que corresponde a Azure SQL es la etiqueta git `pre-postgres`.
+
 ## Recursos de Azure implicados
 
 | Recurso | Nombre |
@@ -217,3 +221,122 @@ autorizada — la app pedirá el login de Microsoft antes de mostrar nada.
 - **Sin CI/CD**: el despliegue es manual (comando `az webapp deploy`). Si se quiere
   automatizar con GitHub Actions más adelante, se puede generar el *publish
   profile* del App Service y usar la acción oficial `azure/webapps-deploy`.
+
+---
+
+## 5. PostgreSQL (migración, spec 009)
+
+No ejecutes nada de esta sección sin la proyección de coste aprobada (tarea T006): crea recursos de
+pago. Los nombres entre `<...>` se eligen al crear el servidor. Para el ensayo, usa nombres propios
+(por ejemplo, con el sufijo `-ensayo`).
+
+**El servidor es privado.** Desde un portátil fuera de la VNet no se puede conectar: las migraciones,
+los `GRANT` y la copia de datos se ejecutan desde una máquina dentro de `azu-vnet-np-01` (una VM
+temporal con `az login` del administrador, que se borra al terminar, o el acceso que ya ofrezca la
+landing zone). Hay que decidir cuál antes del ensayo.
+
+### 5.1 Red y servidor
+
+```bash
+SUB=$(az account show --query id -o tsv)
+NET=/subscriptions/$SUB/resourceGroups/azu-rg-vnet-np-01/providers/Microsoft.Network
+
+# Subred delegada (puede requerir aprobación sobre la VNet; alternativa: research.md R-11)
+az network vnet subnet create \
+  --resource-group azu-rg-vnet-np-01 \
+  --vnet-name azu-vnet-np-01 \
+  --name <SUBRED> \
+  --address-prefixes <CIDR_LIBRE_/28> \
+  --delegations Microsoft.DBforPostgreSQL/flexibleServers
+
+# Servidor solo con Entra ID y sin acceso público. Retención: la actual de SQL, nunca menos de 7 días.
+az postgres flexible-server create \
+  --resource-group azu-rg-app-consent-np-01 \
+  --name <SERVIDOR> \
+  --location spaincentral \
+  --tier Burstable --sku-name Standard_B1ms \
+  --version 17 --storage-size 32 \
+  --backup-retention <DIAS> \
+  --microsoft-entra-auth Enabled --password-auth Disabled \
+  --subnet $NET/virtualNetworks/azu-vnet-np-01/subnets/<SUBRED> \
+  --private-dns-zone $NET/privateDnsZones/<ZONA>.private.postgres.database.azure.com
+
+az postgres flexible-server db create \
+  --resource-group azu-rg-app-consent-np-01 --server-name <SERVIDOR> --database-name consent
+
+# Tu cuenta como administrador de Entra del servidor
+az postgres flexible-server microsoft-entra-admin create \
+  --resource-group azu-rg-app-consent-np-01 --server-name <SERVIDOR> \
+  --display-name <TU_UPN> --object-id $(az ad signed-in-user show --query id -o tsv) --type User
+```
+
+TLS obligatorio es el valor por defecto del servicio (`require_secure_transport = ON`): no lo cambies.
+
+### 5.2 Esquema y rol de la aplicación
+
+Desde la máquina de la VNet, con `az login` como administrador:
+
+```bash
+export PGHOST=<SERVIDOR>.postgres.database.azure.com PGUSER=<TU_UPN>
+export PGSSLMODE=verify-full PGSSLROOTCERT=system   # psql 16 o posterior
+export PGPASSWORD=$(az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv)
+
+# Rol para la Managed Identity del App Service (se ejecuta en la base "postgres")
+psql -d postgres -c "SELECT * FROM pgaadauth_create_principal('dermospa-mundo-mascotix', false, false)"
+
+# Esquema (la app no puede crear tablas: las migraciones las aplica siempre el administrador)
+PG_HOST=$PGHOST PG_DATABASE=consent PG_USER=$PGUSER npm run db:migrate
+
+# Permisos mínimos
+psql -d consent <<'SQL'
+GRANT CONNECT ON DATABASE consent TO "dermospa-mundo-mascotix";
+GRANT USAGE ON SCHEMA public TO "dermospa-mundo-mascotix";
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  clientes, mascotas, consentimientos, visitas, tratamientos,
+  visita_contactos, visita_cargos, sesiones_firma
+TO "dermospa-mundo-mascotix";
+SQL
+```
+
+Una migración futura que cree una tabla debe añadir su `GRANT`.
+
+### 5.3 Variables del App Service
+
+```bash
+az webapp config appsettings set \
+  --name dermospa-mundo-mascotix \
+  --resource-group azu-rg-app-consent-np-01 \
+  --settings PG_HOST=<SERVIDOR>.postgres.database.azure.com PG_DATABASE=consent PG_USER=dermospa-mundo-mascotix
+```
+
+Ninguna variable lleva contraseña. **No borres `SQL_SERVER` ni `SQL_DATABASE`** hasta que termine el
+periodo de aceptación: la vuelta atrás los necesita. El código se despliega como en la sección 2.
+
+### 5.4 Copia y verificación de datos
+
+Desde la máquina de la VNet, con las dependencias instaladas (`npm ci`, incluye `mssql`):
+
+```bash
+export SRC_SQL_SERVER=azusqlsappconsentnp01.database.windows.net SRC_SQL_DATABASE=azu-sql-consent-app-01
+export PG_HOST=<SERVIDOR>.postgres.database.azure.com PG_DATABASE=consent PG_USER=<TU_UPN>
+export TARGET_HOST_ALLOW=$PG_HOST
+
+node server/db/tools/copy-from-sqlserver.js copy     # el destino debe estar vacío
+node server/db/tools/copy-from-sqlserver.js verify   # 0 = todo igual, 2 = hay diferencias
+```
+
+El informe queda en `migration-reports/` y solo contiene recuentos e identificadores.
+
+### 5.5 Prueba de restauración
+
+```bash
+az postgres flexible-server restore \
+  --resource-group azu-rg-app-consent-np-01 \
+  --name <SERVIDOR>-restaurado \
+  --source-server <SERVIDOR> \
+  --restore-time <INSTANTE_UTC_ISO8601> \
+  --subnet $NET/virtualNetworks/azu-vnet-np-01/subnets/<SUBRED> \
+  --private-dns-zone $NET/privateDnsZones/<ZONA>.private.postgres.database.azure.com
+```
+
+Compara los recuentos por tabla y borra el servidor restaurado.

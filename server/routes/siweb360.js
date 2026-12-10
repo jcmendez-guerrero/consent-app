@@ -36,8 +36,8 @@ router.post("/resolve", async (req, res, next) => {
       .request()
       .input("id", sql.NVarChar, consentimiento_id).query(`
         SELECT cl.nombre_apellidos, cl.dni_nie, cl.email, cl.telefono, cl.id AS cliente_id
-        FROM dbo.consentimientos c
-        JOIN dbo.clientes cl ON cl.id = c.cliente_id
+        FROM consentimientos c
+        JOIN clientes cl ON cl.id = c.cliente_id
         WHERE c.id = @id
       `);
 
@@ -53,7 +53,7 @@ router.post("/resolve", async (req, res, next) => {
       .request()
       .input("cliente_id", sql.NVarChar, cliente_id)
       .query(
-        "SELECT nombre, especie, raza, edad, peso_aprox_kg, microchip FROM dbo.mascotas WHERE cliente_id = @cliente_id",
+        "SELECT nombre, especie, raza, edad, peso_aprox_kg, microchip FROM mascotas WHERE cliente_id = @cliente_id",
       );
 
     const mascotas = mascotasResult.recordset;

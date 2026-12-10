@@ -10,7 +10,7 @@ router.get("/", async (req, res, next) => {
     const pool = await getPool();
     const result = await pool
       .request()
-      .query("SELECT * FROM dbo.mascotas ORDER BY nombre");
+      .query("SELECT * FROM mascotas ORDER BY nombre");
     res.json(result.recordset.map(mapMascota));
   } catch (err) {
     next(err);
@@ -37,23 +37,27 @@ router.post("/", async (req, res, next) => {
         m.observaciones_generales || null,
       )
       .input("especie", sql.NVarChar, m.especie || "perro").query(`
-        MERGE dbo.mascotas AS t
-        USING (VALUES (@cliente_id, @nombre, @microchip)) AS s(cliente_id, nombre, microchip)
-          ON t.cliente_id = s.cliente_id AND t.nombre = s.nombre
-          -- mismo nombre pero microchips distintos = otra mascota (dos "Luna")
-          AND (s.microchip IS NULL OR t.microchip IS NULL OR t.microchip = s.microchip)
-        WHEN MATCHED THEN UPDATE SET
-          raza = COALESCE(@raza, t.raza),
-          edad = COALESCE(@edad, t.edad),
-          peso_aprox_kg = COALESCE(@peso_aprox_kg, t.peso_aprox_kg),
-          microchip = COALESCE(@microchip, t.microchip),
-          observaciones_generales = COALESCE(@observaciones_generales, t.observaciones_generales),
-          especie = @especie,
-          actualizado_en = SYSUTCDATETIME()
-        WHEN NOT MATCHED THEN INSERT
-          (id, cliente_id, nombre, raza, edad, peso_aprox_kg, microchip, observaciones_generales, especie)
-          VALUES (@id, @cliente_id, @nombre, @raza, @edad, @peso_aprox_kg, @microchip, @observaciones_generales, @especie)
-        OUTPUT inserted.id;
+        WITH upd AS (
+          UPDATE mascotas SET
+            raza = COALESCE(@raza, raza),
+            edad = COALESCE(@edad, edad),
+            peso_aprox_kg = COALESCE(@peso_aprox_kg, peso_aprox_kg),
+            microchip = COALESCE(@microchip, microchip),
+            observaciones_generales = COALESCE(@observaciones_generales, observaciones_generales),
+            especie = @especie,
+            actualizado_en = now()
+          WHERE cliente_id = @cliente_id AND lower(nombre) = lower(@nombre)
+            -- mismo nombre pero microchips distintos = otra mascota (dos "Luna")
+            AND (@microchip::varchar IS NULL OR microchip IS NULL OR lower(microchip) = lower(@microchip))
+          RETURNING id
+        ), ins AS (
+          INSERT INTO mascotas
+            (id, cliente_id, nombre, raza, edad, peso_aprox_kg, microchip, observaciones_generales, especie)
+          SELECT @id, @cliente_id, @nombre, @raza, @edad, @peso_aprox_kg, @microchip, @observaciones_generales, @especie
+          WHERE NOT EXISTS (SELECT 1 FROM upd)
+          RETURNING id
+        )
+        SELECT id FROM upd UNION ALL SELECT id FROM ins
       `);
     res.status(201).json({ id: result.recordset[0].id });
   } catch (err) {
@@ -79,10 +83,10 @@ router.put("/:id", async (req, res, next) => {
         m.observaciones_generales || null,
       )
       .input("especie", sql.NVarChar, m.especie || "perro").query(`
-        UPDATE dbo.mascotas
+        UPDATE mascotas
         SET nombre = @nombre, raza = @raza, edad = @edad, peso_aprox_kg = @peso_aprox_kg,
             microchip = @microchip, observaciones_generales = @observaciones_generales,
-            especie = @especie, actualizado_en = SYSUTCDATETIME()
+            especie = @especie, actualizado_en = now()
         WHERE id = @id
       `);
     if (!result.rowsAffected[0]) {

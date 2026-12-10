@@ -21,11 +21,11 @@ const router = Router();
 // también si nadie volvió a consultar la sesión; index.js lo ejecuta al arrancar y cada 5 minutos.
 export async function limpiarSesionesCombinadas(pool) {
   await pool.request().query(`
-    UPDATE dbo.sesiones_firma
-    SET estado = 'expirada', payload = NULL, resultado = NULL, actualizado_en = SYSUTCDATETIME()
+    UPDATE sesiones_firma
+    SET estado = 'expirada', payload = NULL, resultado = NULL, actualizado_en = now()
     WHERE tipo = 'ingreso_combinado'
       AND estado IN ('esperando', 'conectada', 'firmada')
-      AND expira_en < SYSUTCDATETIME()
+      AND expira_en < now()
   `);
 }
 
@@ -33,13 +33,16 @@ export async function limpiarSesionesCombinadas(pool) {
 async function lazyCleanup(pool) {
   try {
     await pool.request().query(`
-      DELETE FROM dbo.sesiones_firma
-      WHERE (estado IN ('expirada', 'cancelada') OR expira_en < DATEADD(hour, -1, SYSUTCDATETIME()))
-        AND creado_en < DATEADD(hour, -1, SYSUTCDATETIME())
+      DELETE FROM sesiones_firma
+      WHERE (estado IN ('expirada', 'cancelada') OR expira_en < now() - interval '1 hour')
+        AND creado_en < now() - interval '1 hour'
     `);
     await limpiarSesionesCombinadas(pool);
   } catch (err) {
-    console.error("[firma] Error en limpieza perezosa de sesiones:", err);
+    console.error("[firma] Error en limpieza perezosa de sesiones:", {
+      name: err.name,
+      code: err.code,
+    });
   }
 }
 
@@ -84,7 +87,7 @@ router.post("/sesiones", async (req, res, next) => {
       .input("creado_en", sql.DateTime2, ahora)
       .input("actualizado_en", sql.DateTime2, ahora)
       .input("expira_en", sql.DateTime2, expiraEn).query(`
-        INSERT INTO dbo.sesiones_firma
+        INSERT INTO sesiones_firma
           (id, token_hash, tipo, estado, payload, resultado, dispositivo, creado_por, creado_en, actualizado_en, expira_en)
         VALUES
           (@id, @token_hash, @tipo, @estado, @payload, NULL, @dispositivo, @creado_por, @creado_en, @actualizado_en, @expira_en)
@@ -108,7 +111,7 @@ router.get("/sesiones/:id", async (req, res, next) => {
     const result = await pool
       .request()
       .input("id", sql.NVarChar, req.params.id)
-      .query("SELECT * FROM dbo.sesiones_firma WHERE id = @id");
+      .query("SELECT * FROM sesiones_firma WHERE id = @id");
 
     if (!result.recordset.length) {
       return res.status(404).json({ error: "Sesión no encontrada" });
@@ -122,8 +125,8 @@ router.get("/sesiones/:id", async (req, res, next) => {
         .request()
         .input("id", sql.NVarChar, sesion.id)
         .input("estado", sql.NVarChar, ESTADOS.EXPIRADA).query(`
-          UPDATE dbo.sesiones_firma
-          SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = SYSUTCDATETIME()
+          UPDATE sesiones_firma
+          SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = now()
           WHERE id = @id AND estado IN ('esperando', 'conectada')
         `);
       sesion.estado = ESTADOS.EXPIRADA;
@@ -133,8 +136,8 @@ router.get("/sesiones/:id", async (req, res, next) => {
         .request()
         .input("id", sql.NVarChar, sesion.id)
         .input("estado", sql.NVarChar, ESTADOS.EXPIRADA).query(`
-          UPDATE dbo.sesiones_firma
-          SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = SYSUTCDATETIME()
+          UPDATE sesiones_firma
+          SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = now()
           WHERE id = @id AND estado = 'firmada'
         `);
       sesion.estado = ESTADOS.EXPIRADA;
@@ -173,7 +176,7 @@ router.post("/sesiones/:id/consumir", async (req, res, next) => {
     const result = await pool
       .request()
       .input("id", sql.NVarChar, req.params.id)
-      .query("SELECT id FROM dbo.sesiones_firma WHERE id = @id");
+      .query("SELECT id FROM sesiones_firma WHERE id = @id");
 
     if (!result.recordset.length) {
       return res.status(404).json({ error: "Sesión no encontrada" });
@@ -183,8 +186,8 @@ router.post("/sesiones/:id/consumir", async (req, res, next) => {
       .request()
       .input("id", sql.NVarChar, req.params.id)
       .input("estado", sql.NVarChar, ESTADOS.CANCELADA).query(`
-        UPDATE dbo.sesiones_firma
-        SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = SYSUTCDATETIME()
+        UPDATE sesiones_firma
+        SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = now()
         WHERE id = @id
       `);
 
@@ -202,8 +205,8 @@ router.delete("/sesiones/:id", async (req, res, next) => {
       .request()
       .input("id", sql.NVarChar, req.params.id)
       .input("estado", sql.NVarChar, ESTADOS.CANCELADA).query(`
-        UPDATE dbo.sesiones_firma
-        SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = SYSUTCDATETIME()
+        UPDATE sesiones_firma
+        SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = now()
         WHERE id = @id
       `);
 
@@ -226,7 +229,7 @@ router.get("/tablet/:token", async (req, res, next) => {
     const result = await pool
       .request()
       .input("token_hash", sql.Char(64), tokenHash)
-      .query("SELECT * FROM dbo.sesiones_firma WHERE token_hash = @token_hash");
+      .query("SELECT * FROM sesiones_firma WHERE token_hash = @token_hash");
 
     if (!result.recordset.length) {
       return res.status(404).json({ error: "Sesión no encontrada" });
@@ -247,8 +250,8 @@ router.get("/tablet/:token", async (req, res, next) => {
           .request()
           .input("id", sql.NVarChar, sesion.id)
           .input("estado", sql.NVarChar, ESTADOS.EXPIRADA).query(`
-            UPDATE dbo.sesiones_firma
-            SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = SYSUTCDATETIME()
+            UPDATE sesiones_firma
+            SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = now()
             WHERE id = @id AND estado IN ('esperando', 'conectada')
           `);
       }
@@ -269,7 +272,7 @@ router.get("/tablet/:token", async (req, res, next) => {
       .input("dispositivo", sql.NVarChar, userAgent)
       .input("actualizado_en", sql.DateTime2, ahora)
       .input("expira_en", sql.DateTime2, expiraEn).query(`
-        UPDATE dbo.sesiones_firma
+        UPDATE sesiones_firma
         SET estado = @estado, dispositivo = COALESCE(@dispositivo, dispositivo),
             actualizado_en = @actualizado_en, expira_en = @expira_en
         WHERE id = @id AND estado IN ('esperando', 'conectada')
@@ -302,7 +305,7 @@ router.post("/tablet/:token/enviar", async (req, res, next) => {
     const result = await pool
       .request()
       .input("token_hash", sql.Char(64), tokenHash)
-      .query("SELECT * FROM dbo.sesiones_firma WHERE token_hash = @token_hash");
+      .query("SELECT * FROM sesiones_firma WHERE token_hash = @token_hash");
 
     if (!result.recordset.length) {
       return res.status(404).json({ error: "Sesión no encontrada" });
@@ -412,10 +415,10 @@ router.post("/tablet/:token/enviar", async (req, res, next) => {
         sql.DateTime2,
         esCombinada ? new Date(ahora.getTime() + EXPIRY_MS) : null,
       ).query(`
-        UPDATE dbo.sesiones_firma
+        UPDATE sesiones_firma
         SET estado = @estado, resultado = @resultado, actualizado_en = @actualizado_en,
             expira_en = COALESCE(@expira_en, expira_en)
-        WHERE id = @id AND estado = 'conectada' AND expira_en > SYSUTCDATETIME()
+        WHERE id = @id AND estado = 'conectada' AND expira_en > now()
       `);
     if (!update.rowsAffected[0]) {
       return res.status(409).json({
@@ -439,8 +442,8 @@ router.post("/tablet/:token/cancelar", async (req, res, next) => {
       .request()
       .input("token_hash", sql.Char(64), tokenHash)
       .input("estado", sql.NVarChar, ESTADOS.CANCELADA).query(`
-        UPDATE dbo.sesiones_firma
-        SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = SYSUTCDATETIME()
+        UPDATE sesiones_firma
+        SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = now()
         WHERE token_hash = @token_hash
       `);
 

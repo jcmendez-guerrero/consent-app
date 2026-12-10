@@ -14,17 +14,16 @@ export const VISITA_COLS_SIN_FIRMAS = `
   parasitos_motivo, interrumpida, interrupcion_causa, interrupcion_motivo,
   hora_interrupcion, importe_retenido, firma_grupo_id, firma_unica_hash`;
 
-// Una sola consulta por tabla: los ids viajan como UN parámetro JSON, así no hay
-// tope de 2100 parámetros de SQL Server por muchas visitas que haya.
+// Una sola consulta por tabla: los ids viajan como UN parámetro array.
 export async function visitasConDetalle(pool, rows) {
   if (rows.length === 0) return [];
-  const ids = JSON.stringify(rows.map((r) => r.id));
+  const ids = rows.map((r) => r.id);
   const porVisita = (tabla, orden) =>
     pool
       .request()
-      .input("ids", sql.NVarChar(sql.MAX), ids)
+      .input("ids", sql.NVarChar, ids)
       .query(
-        `SELECT * FROM dbo.${tabla} WHERE visita_id IN (SELECT value FROM OPENJSON(@ids)) ORDER BY ${orden}`,
+        `SELECT * FROM ${tabla} WHERE visita_id = ANY(@ids) ORDER BY ${orden}`,
       );
   const [cargosRes, contactosRes] = await Promise.all([
     porVisita("visita_cargos", "creado_en ASC"),

@@ -143,7 +143,7 @@ async function cargarSesionFirmada(pool, b, usuario) {
   const r = await pool
     .request()
     .input("id", sql.NVarChar, b.firma_sesion_id)
-    .query("SELECT * FROM dbo.sesiones_firma WHERE id = @id");
+    .query("SELECT * FROM sesiones_firma WHERE id = @id");
   if (!r.recordset.length) throw falla(404, "Sesión no encontrada");
   const sesion = r.recordset[0];
 
@@ -170,8 +170,8 @@ async function cargarSesionFirmada(pool, b, usuario) {
       .request()
       .input("id", sql.NVarChar, sesion.id)
       .input("estado", sql.NVarChar, ESTADOS.EXPIRADA).query(`
-        UPDATE dbo.sesiones_firma
-        SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = SYSUTCDATETIME()
+        UPDATE sesiones_firma
+        SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = now()
         WHERE id = @id AND estado = 'firmada'
       `);
     throw falla(410, "Sesión caducada");
@@ -240,16 +240,14 @@ async function upsertCliente(crear, c) {
     .input("dni_nie", sql.NVarChar, c.dni_nie.trim().toUpperCase())
     .input("telefono", sql.NVarChar, c.telefono || null)
     .input("email", sql.NVarChar, c.email || null).query(`
-      MERGE dbo.clientes AS t
-      USING (VALUES (@dni_nie)) AS s(dni_nie) ON t.dni_nie = s.dni_nie
-      WHEN MATCHED THEN UPDATE SET
+      INSERT INTO clientes AS t (id, nombre_apellidos, dni_nie, telefono, email)
+      VALUES (@id, @nombre_apellidos, @dni_nie, @telefono, @email)
+      ON CONFLICT ((upper(dni_nie))) DO UPDATE SET
         nombre_apellidos = @nombre_apellidos,
         telefono = @telefono,
         email = COALESCE(@email, t.email),
-        actualizado_en = SYSUTCDATETIME()
-      WHEN NOT MATCHED THEN INSERT (id, nombre_apellidos, dni_nie, telefono, email)
-        VALUES (@id, @nombre_apellidos, @dni_nie, @telefono, @email)
-      OUTPUT inserted.id;
+        actualizado_en = now()
+      RETURNING id
     `);
   return r.recordset[0].id;
 }
@@ -269,23 +267,27 @@ async function upsertMascota(crear, m, clienteId) {
       m.observaciones_generales || null,
     )
     .input("especie", sql.NVarChar, m.especie || "perro").query(`
-      MERGE dbo.mascotas AS t
-      USING (VALUES (@cliente_id, @nombre, @microchip)) AS s(cliente_id, nombre, microchip)
-        ON t.cliente_id = s.cliente_id AND t.nombre = s.nombre
-        -- mismo nombre pero microchips distintos = otra mascota (dos "Luna")
-        AND (s.microchip IS NULL OR t.microchip IS NULL OR t.microchip = s.microchip)
-      WHEN MATCHED THEN UPDATE SET
-        raza = COALESCE(@raza, t.raza),
-        edad = COALESCE(@edad, t.edad),
-        peso_aprox_kg = COALESCE(@peso_aprox_kg, t.peso_aprox_kg),
-        microchip = COALESCE(@microchip, t.microchip),
-        observaciones_generales = COALESCE(@observaciones_generales, t.observaciones_generales),
-        especie = @especie,
-        actualizado_en = SYSUTCDATETIME()
-      WHEN NOT MATCHED THEN INSERT
-        (id, cliente_id, nombre, raza, edad, peso_aprox_kg, microchip, observaciones_generales, especie)
-        VALUES (@id, @cliente_id, @nombre, @raza, @edad, @peso_aprox_kg, @microchip, @observaciones_generales, @especie)
-      OUTPUT inserted.id;
+      WITH upd AS (
+        UPDATE mascotas SET
+          raza = COALESCE(@raza, raza),
+          edad = COALESCE(@edad, edad),
+          peso_aprox_kg = COALESCE(@peso_aprox_kg, peso_aprox_kg),
+          microchip = COALESCE(@microchip, microchip),
+          observaciones_generales = COALESCE(@observaciones_generales, observaciones_generales),
+          especie = @especie,
+          actualizado_en = now()
+        WHERE cliente_id = @cliente_id AND lower(nombre) = lower(@nombre)
+          -- mismo nombre pero microchips distintos = otra mascota (dos "Luna")
+          AND (@microchip::varchar IS NULL OR microchip IS NULL OR lower(microchip) = lower(@microchip))
+        RETURNING id
+      ), ins AS (
+        INSERT INTO mascotas
+          (id, cliente_id, nombre, raza, edad, peso_aprox_kg, microchip, observaciones_generales, especie)
+        SELECT @id, @cliente_id, @nombre, @raza, @edad, @peso_aprox_kg, @microchip, @observaciones_generales, @especie
+        WHERE NOT EXISTS (SELECT 1 FROM upd)
+        RETURNING id
+      )
+      SELECT id FROM upd UNION ALL SELECT id FROM ins
     `);
   return r.recordset[0].id;
 }
@@ -296,8 +298,8 @@ async function anularSesion(pool, id) {
     .request()
     .input("id", sql.NVarChar, id)
     .input("estado", sql.NVarChar, ESTADOS.CANCELADA).query(`
-      UPDATE dbo.sesiones_firma
-      SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = SYSUTCDATETIME()
+      UPDATE sesiones_firma
+      SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = now()
       WHERE id = @id
     `);
 }
@@ -321,7 +323,7 @@ router.post("/", async (req, res) => {
     if (mascotaId) {
       const m = await crear()
         .input("id", sql.NVarChar, mascotaId)
-        .query("SELECT cliente_id FROM dbo.mascotas WHERE id = @id");
+        .query("SELECT cliente_id FROM mascotas WHERE id = @id");
       if (!m.recordset.length || m.recordset[0].cliente_id !== clienteId) {
         throw falla(400, "La mascota no pertenece al cliente indicado");
       }
@@ -333,7 +335,7 @@ router.post("/", async (req, res) => {
     const previo = await crear()
       .input("cliente_id", sql.NVarChar, clienteId)
       .query(
-        "SELECT TOP 1 id FROM dbo.consentimientos WHERE cliente_id = @cliente_id AND estado = 'aceptado' AND revocado IS NULL",
+        "SELECT id FROM consentimientos WHERE cliente_id = @cliente_id AND estado = 'aceptado' AND revocado IS NULL LIMIT 1",
       );
     const requiereRgpd = previo.recordset.length === 0;
     if (requiereRgpd) {
@@ -364,7 +366,7 @@ router.post("/", async (req, res) => {
       const abierta = await crear()
         .input("mascota_id", sql.NVarChar, mascotaId)
         .query(
-          "SELECT TOP 1 id FROM dbo.visitas WHERE mascota_id = @mascota_id AND estado = 'ingresada'",
+          "SELECT id FROM visitas WHERE mascota_id = @mascota_id AND estado = 'ingresada' LIMIT 1",
         );
       if (abierta.recordset.length) {
         throw falla(
@@ -465,8 +467,8 @@ router.post("/", async (req, res) => {
       const consumo = await crear()
         .input("id", sql.NVarChar, b.firma_sesion_id)
         .input("estado", sql.NVarChar, ESTADOS.CANCELADA).query(`
-          UPDATE dbo.sesiones_firma
-          SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = SYSUTCDATETIME()
+          UPDATE sesiones_firma
+          SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = now()
           WHERE id = @id AND estado = 'firmada'
         `);
       if (!consumo.rowsAffected[0]) {
@@ -502,7 +504,7 @@ router.post("/", async (req, res) => {
       );
     }
   } catch (err) {
-    if (transaction && transaction._aborted === false) {
+    if (transaction) {
       try {
         await transaction.rollback();
       } catch (_) {
@@ -517,7 +519,6 @@ router.post("/", async (req, res) => {
     console.error("[registros-combinados] error inesperado", {
       name: err?.name,
       code: err?.code,
-      number: err?.number,
     });
     res.status(500).json({
       error: "No se pudo completar el registro. Inténtalo de nuevo.",

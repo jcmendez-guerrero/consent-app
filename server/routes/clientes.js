@@ -12,7 +12,7 @@ router.get("/", async (req, res, next) => {
     const pool = await getPool();
     const result = await pool
       .request()
-      .query("SELECT * FROM dbo.clientes ORDER BY nombre_apellidos");
+      .query("SELECT * FROM clientes ORDER BY nombre_apellidos");
     res.json(result.recordset.map(mapCliente));
   } catch (err) {
     next(err);
@@ -41,16 +41,14 @@ router.post("/", async (req, res, next) => {
       .input("dni_nie", sql.NVarChar, (c.dni_nie || "").trim().toUpperCase())
       .input("telefono", sql.NVarChar, c.telefono)
       .input("email", sql.NVarChar, c.email || null).query(`
-        MERGE dbo.clientes AS t
-        USING (VALUES (@dni_nie)) AS s(dni_nie) ON t.dni_nie = s.dni_nie
-        WHEN MATCHED THEN UPDATE SET
+        INSERT INTO clientes AS t (id, nombre_apellidos, dni_nie, telefono, email)
+        VALUES (@id, @nombre_apellidos, @dni_nie, @telefono, @email)
+        ON CONFLICT ((upper(dni_nie))) DO UPDATE SET
           nombre_apellidos = @nombre_apellidos,
           telefono = @telefono,
           email = COALESCE(@email, t.email),
-          actualizado_en = SYSUTCDATETIME()
-        WHEN NOT MATCHED THEN INSERT (id, nombre_apellidos, dni_nie, telefono, email)
-          VALUES (@id, @nombre_apellidos, @dni_nie, @telefono, @email)
-        OUTPUT inserted.id;
+          actualizado_en = now()
+        RETURNING id
       `);
     res.status(201).json({ id: result.recordset[0].id });
   } catch (err) {
@@ -74,9 +72,9 @@ router.put("/:id", async (req, res, next) => {
       .input("dni_nie", sql.NVarChar, (c.dni_nie || "").trim().toUpperCase())
       .input("telefono", sql.NVarChar, c.telefono)
       .input("email", sql.NVarChar, c.email || null).query(`
-        UPDATE dbo.clientes
+        UPDATE clientes
         SET nombre_apellidos = @nombre_apellidos, dni_nie = @dni_nie,
-            telefono = @telefono, email = @email, actualizado_en = SYSUTCDATETIME()
+            telefono = @telefono, email = @email, actualizado_en = now()
         WHERE id = @id
       `);
     if (!result.rowsAffected[0]) {
@@ -95,14 +93,14 @@ async function borrarBlobsDelCliente(pool, clienteId) {
     .request()
     .input("clienteId", sql.NVarChar, clienteId)
     .query(
-      "SELECT TOP 1 1 AS x FROM dbo.consentimientos WHERE cliente_id = @clienteId AND consent_blob_path IS NOT NULL",
+      "SELECT 1 AS x FROM consentimientos WHERE cliente_id = @clienteId AND consent_blob_path IS NOT NULL LIMIT 1",
     );
   if (!conBlob.recordset.length) return;
 
   const mascotas = await pool
     .request()
     .input("clienteId", sql.NVarChar, clienteId)
-    .query("SELECT id FROM dbo.mascotas WHERE cliente_id = @clienteId");
+    .query("SELECT id FROM mascotas WHERE cliente_id = @clienteId");
   const container = getBlobServiceClient().getContainerClient(
     process.env.BLOB_CONTAINER_NAME || "consentimientos",
   );
@@ -131,28 +129,26 @@ router.delete("/:id", async (req, res, next) => {
       sql.NVarChar,
       clienteId,
     ).query(`
-        DELETE t FROM dbo.tratamientos t
-        INNER JOIN dbo.mascotas m ON m.id = t.mascota_id
-        WHERE m.cliente_id = @clienteId
+        DELETE FROM tratamientos t USING mascotas m
+        WHERE m.id = t.mascota_id AND m.cliente_id = @clienteId
       `);
     await new sql.Request(transaction).input(
       "clienteId",
       sql.NVarChar,
       clienteId,
     ).query(`
-        DELETE v FROM dbo.visitas v
-        INNER JOIN dbo.mascotas m ON m.id = v.mascota_id
-        WHERE m.cliente_id = @clienteId
+        DELETE FROM visitas v USING mascotas m
+        WHERE m.id = v.mascota_id AND m.cliente_id = @clienteId
       `);
     await new sql.Request(transaction)
       .input("clienteId", sql.NVarChar, clienteId)
-      .query("DELETE FROM dbo.consentimientos WHERE cliente_id = @clienteId");
+      .query("DELETE FROM consentimientos WHERE cliente_id = @clienteId");
     await new sql.Request(transaction)
       .input("clienteId", sql.NVarChar, clienteId)
-      .query("DELETE FROM dbo.mascotas WHERE cliente_id = @clienteId");
+      .query("DELETE FROM mascotas WHERE cliente_id = @clienteId");
     await new sql.Request(transaction)
       .input("clienteId", sql.NVarChar, clienteId)
-      .query("DELETE FROM dbo.clientes WHERE id = @clienteId");
+      .query("DELETE FROM clientes WHERE id = @clienteId");
 
     await transaction.commit();
     res.status(204).end();
@@ -176,7 +172,7 @@ router.get("/:id/export", async (req, res, next) => {
     const clienteResult = await pool
       .request()
       .input("id", sql.NVarChar, clienteId)
-      .query("SELECT * FROM dbo.clientes WHERE id = @id");
+      .query("SELECT * FROM clientes WHERE id = @id");
     if (!clienteResult.recordset.length) {
       return res.status(404).json({ error: "Cliente no encontrado" });
     }
@@ -185,21 +181,21 @@ router.get("/:id/export", async (req, res, next) => {
     const mascotasResult = await pool
       .request()
       .input("clienteId", sql.NVarChar, clienteId)
-      .query("SELECT * FROM dbo.mascotas WHERE cliente_id = @clienteId");
+      .query("SELECT * FROM mascotas WHERE cliente_id = @clienteId");
     const mascotas = mascotasResult.recordset.map(mapMascota);
 
     const consentimientosResult = await pool
       .request()
       .input("clienteId", sql.NVarChar, clienteId)
-      .query("SELECT * FROM dbo.consentimientos WHERE cliente_id = @clienteId");
+      .query("SELECT * FROM consentimientos WHERE cliente_id = @clienteId");
     const consentimientos =
       consentimientosResult.recordset.map(mapConsentimiento);
 
     const visitasResult = await pool
       .request()
       .input("clienteId", sql.NVarChar, clienteId).query(`
-        SELECT v.* FROM dbo.visitas v
-        INNER JOIN dbo.mascotas m ON m.id = v.mascota_id
+        SELECT v.* FROM visitas v
+        INNER JOIN mascotas m ON m.id = v.mascota_id
         WHERE m.cliente_id = @clienteId
       `);
     const visitas = await visitasConDetalle(pool, visitasResult.recordset);

@@ -29,7 +29,7 @@ router.get("/", async (req, res, next) => {
   try {
     const pool = await getPool();
     const req_ = pool.request();
-    let query = "SELECT * FROM dbo.tratamientos";
+    let query = "SELECT * FROM tratamientos";
     if (req.query.mascota_id) {
       req_.input("mascota_id", sql.NVarChar, req.query.mascota_id);
       query += " WHERE mascota_id = @mascota_id";
@@ -69,7 +69,7 @@ router.post("/", async (req, res, next) => {
       .input("personal", sql.NVarChar, t.personal?.slice(0, 200) || null)
       .input("notas", sql.NVarChar, t.notas?.slice(0, 2000) || null)
       .input("fuente", sql.NVarChar, t.fuente).query(`
-        INSERT INTO dbo.tratamientos (id, mascota_id, visita_id, fecha, tipo_servicio, personal, notas, fuente)
+        INSERT INTO tratamientos (id, mascota_id, visita_id, fecha, tipo_servicio, personal, notas, fuente)
         VALUES (@id, @mascota_id, @visita_id, @fecha, @tipo_servicio, @personal, @notas, @fuente)
       `);
     res.status(201).json({ id });
