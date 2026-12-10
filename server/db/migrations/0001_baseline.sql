@@ -54,8 +54,8 @@ CREATE TABLE consentimientos (
         CONSTRAINT ck_consentimientos_condiciones_json
         CHECK (condiciones_preexistentes IS JSON OBJECT OR condiciones_preexistentes IS JSON ARRAY),
     condiciones_preexistentes_otras varchar(500)    NULL,
-    autoriza_fotos                  boolean         NOT NULL DEFAULT false,
-    autoriza_comunicaciones         boolean         NOT NULL DEFAULT false,
+    autoriza_fotos                  boolean         NOT NULL DEFAULT FALSE,
+    autoriza_comunicaciones         boolean         NOT NULL DEFAULT FALSE,
     legal_version                   varchar(40)     NOT NULL,
     legal_hash                      char(64)        NOT NULL,
     revocado                        timestamptz(3)  NULL,
@@ -101,7 +101,7 @@ CREATE TABLE visitas (
         CONSTRAINT ck_visitas_firma_ingreso_tipo CHECK (firma_ingreso_tipo IN ('digital', 'papel')),
     firma_ingreso_data              text            NULL,
     firma_tienda_ingreso            text            NULL,
-    autoriza_fotos_redes            boolean         NOT NULL DEFAULT false,
+    autoriza_fotos_redes            boolean         NOT NULL DEFAULT FALSE,
     cuidados_checklist              text            NOT NULL DEFAULT '[]'
         CONSTRAINT ck_visitas_cuidados_json
         CHECK (cuidados_checklist IS JSON OBJECT OR cuidados_checklist IS JSON ARRAY),
@@ -122,17 +122,17 @@ CREATE TABLE visitas (
     actualizado_en                  timestamptz(3)  NOT NULL DEFAULT now(),
     condiciones_version             varchar(40)     NULL,
     condiciones_hash                char(64)        NULL,
-    condiciones_con_recargos        boolean         NOT NULL DEFAULT false,
+    condiciones_con_recargos        boolean         NOT NULL DEFAULT FALSE,
     duracion_estimada_min           integer         NULL
         CONSTRAINT ck_visitas_duracion_estimada CHECK (duracion_estimada_min > 0),
-    comportamiento_declarado        boolean         NOT NULL DEFAULT false,
+    comportamiento_declarado        boolean         NOT NULL DEFAULT FALSE,
     hora_inicio_servicio            char(5)         NULL,
-    parasitos_detectados            boolean         NOT NULL DEFAULT false,
+    parasitos_detectados            boolean         NOT NULL DEFAULT FALSE,
     parasitos_decision              varchar(20)     NULL
         CONSTRAINT ck_visitas_parasitos_decision
         CHECK (parasitos_decision IN ('tratamiento', 'detener', 'continuar_normal')),
     parasitos_motivo                varchar(500)    NULL,
-    interrumpida                    boolean         NOT NULL DEFAULT false,
+    interrumpida                    boolean         NOT NULL DEFAULT FALSE,
     interrupcion_causa              varchar(20)     NULL
         CONSTRAINT ck_visitas_interrupcion_causa CHECK (interrupcion_causa IN ('comportamiento', 'parasitos')),
     interrupcion_motivo             varchar(500)    NULL,

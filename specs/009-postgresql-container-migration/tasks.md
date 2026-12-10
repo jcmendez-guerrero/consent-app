@@ -135,19 +135,19 @@ T054-T062 (conditional container hosting) by T072-T079 and T092. T041's plan is 
 
 ### Additions for container hosting (2026-12-10)
 
-- [ ] T068 [US1] Create `server/db/migrations/0002_rol_aplicacion.sql` per `contracts/runtime-config.md` "Database
+- [X] T068 [US1] Create `server/db/migrations/0002_rol_aplicacion.sql` per `contracts/runtime-config.md` "Database
   roles": create the `NOLOGIN` role `consent_app` only if missing (`DO` block over `pg_roles`), `GRANT USAGE ON SCHEMA
   public`, `GRANT SELECT, INSERT, UPDATE, DELETE` on the eight application tables, and `ALTER DEFAULT PRIVILEGES IN
   SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO consent_app`; no environment-specific names
-- [ ] T069 [P] [US1] Create `server/db/tools/create-app-login.js` (temporary, deleted in T064): read `APP_ROLE`, reject
+- [X] T069 [P] [US1] Create `server/db/tools/create-app-login.js` (temporary, deleted in T064): read `APP_ROLE`, reject
   it unless it matches `^[A-Za-z0-9._-]{1,63}$`; reuse the connection settings of `server/db/pool.js` (export a small
   config helper there if needed, no second token implementation); in database `postgres` call
   `pgaadauth_create_principal($1, false, false)` unless `pg_roles` already has the role; in `PG_DATABASE` run `GRANT
   consent_app TO` the role as a quoted identifier; print only the role name and the outcome; exit 0/1
-- [ ] T070 [P] [US1] Move `mssql` from `devDependencies` back to `dependencies` in `package.json` and refresh
+- [X] T070 [P] [US1] Move `mssql` from `devDependencies` back to `dependencies` in `package.json` and refresh
   `package-lock.json` (the operations job runs the copy tool from the production image; research R-15); removed again
   in T064
-- [ ] T071 [US1] Local check on a local PostgreSQL 16+: `npm run db:migrate` twice (`0002` applied, then reported as
+- [X] T071 [US1] Local check on a local PostgreSQL 16+: `npm run db:migrate` twice (`0002` applied, then reported as
   applied); `CREATE ROLE prueba_app LOGIN` by hand (so the script skips `pgaadauth_create_principal`, which exists
   only in Azure), then `create-app-login.js` with `APP_ROLE=prueba_app` twice (grant idempotent); as that role `SELECT` on `clientes`
   works and `CREATE TABLE` fails; `npm test`, `npx eslint server tests`, `npx prettier --check server tests` pass
@@ -187,16 +187,16 @@ and the new PostgreSQL; the operations job can run migrations and the copy insid
 **Independent Test**: quickstart S11 on the new host: 401 without a session, `creado_por` equals the signed-in user,
 expired combined session cleared on schedule, one publish and one go-back by image tag
 
-- [ ] T072 [P] [US4] Create `Dockerfile` and `.dockerignore` at the repository root per research R-16: build stage
+- [X] T072 [P] [US4] Create `Dockerfile` and `.dockerignore` at the repository root per research R-16: build stage
   `node:22-slim` with `npm ci` (its `postinstall` builds the SPA); runtime stage `node:22-slim` with `npm ci
   --omit=dev --ignore-scripts`, copying `server/`, `dist/` and `package*.json`, `USER node`, `EXPOSE 8080`, `CMD
   ["node", "server/index.js"]`; `.dockerignore` excludes `node_modules`, `dist`, `.git`, `.env*`, `migration-reports`,
   `specs` and `.claude`
-- [ ] T073 [US4] Build check: build the image locally if Docker is available (otherwise the first `az acr build` in
+- [X] T073 [US4] Build check: build the image locally if Docker is available (otherwise the first `az acr build` in
   T077 is the check); run it with `--network container:<local postgres container>` so `PG_HOST=localhost` and
   `PG_AUTH_MODE=password` are accepted; confirm the SPA loads and `/api/clientes` answers (no Easy Auth locally); note
   the image size (depends on T070, T072)
-- [ ] T074 [US4] Rewrite section 5 of `DEPLOYMENT.md` per `contracts/runtime-config.md` with repeatable `az` commands
+- [X] T074 [US4] Rewrite section 5 of `DEPLOYMENT.md` per `contracts/runtime-config.md` with repeatable `az` commands
   and the chosen resource names (FR-021): two delegated subnets, PostgreSQL server (Entra-only, private access,
   retention from T004), Entra administrators (operator and job identity), Log Analytics, Container Apps environment,
   ACR Basic, job identity and its role assignments, `az acr build`, the operations job and how to run each command

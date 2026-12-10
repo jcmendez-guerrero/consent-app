@@ -15,8 +15,8 @@ const ERROR_CONEXION =
   /^(08|53|57P)|^E(CONNREFUSED|CONNRESET|TIMEDOUT|NOTFOUND|HOSTUNREACH|NETUNREACH|PIPE|AI_AGAIN)$/;
 
 // Managed Identity en Azure; `az login` en local. La contraseña es una función: cada conexión
-// nueva del pool pide un token vigente.
-function configuracion() {
+// nueva del pool pide un token vigente. También la usa tools/create-app-login.js.
+export function configuracion() {
   const host = process.env.PG_HOST;
   if (!host) throw new Error("Falta la variable de entorno PG_HOST");
   const local = HOSTS_LOCALES.has(host);
