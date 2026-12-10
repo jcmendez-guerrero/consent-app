@@ -1,18 +1,23 @@
 # Revisión de seguridad — spec 009 (T043)
 
-Estado: **pendiente**. Se rellena sobre el entorno de ensayo y antes del corte real. Sin datos
+Estado: **pendiente**. Se rellena sobre la infraestructura nueva, antes del corte real. Sin datos
 personales: solo resultados, nombres y fechas.
 
 | N.º | Comprobación | Cómo | Resultado |
 | --- | --- | --- | --- |
 | 1 | La base de datos no tiene acceso público | `az postgres flexible-server show`, apartado `network` | *(pendiente)* |
 | 2 | Solo autenticación con Entra ID | `az postgres flexible-server show`, apartado `authConfig` | *(pendiente)* |
-| 3 | El rol de la app solo tiene SELECT, INSERT, UPDATE y DELETE | `psql -d consent -c '\dp'`; un `CREATE TABLE` con ese rol debe fallar | *(pendiente)* |
-| 4 | Ningún ajuste de la app contiene contraseñas | `az webapp config appsettings list`, revisar los nombres | *(pendiente)* |
+| 3 | El login de la app solo tiene el rol `consent_app` | Un `CREATE TABLE` con ese login debe fallar (job) | *(pendiente)* |
+| 4 | Ninguna variable de la app contiene contraseñas | `az containerapp show`, nombres de `env`; los secretos solo como `secretRef` | *(pendiente)* |
 | 5 | TLS obligatorio | Parámetro `require_secure_transport` = `on` | *(pendiente)* |
-| 6 | Copias de seguridad cifradas y con la retención acordada | Retención del servidor y prueba de restauración (T038) | *(pendiente)* |
-| 7 | Una restricción violada no muestra datos personales | Provocar un duplicado y revisar la respuesta y el registro (SC-010) | *(pendiente)* |
-| 8 | Las peticiones sin sesión se rechazan | `curl` a `/` y `/api/clientes` devuelve 401 | *(pendiente)* |
+| 6 | Copias de seguridad con la retención acordada | Retención del servidor y prueba de restauración (T084) | *(pendiente)* |
+| 7 | Una restricción violada no muestra datos personales | Provocar un duplicado y revisar la respuesta y los registros (SC-010) | *(pendiente)* |
+| 8 | Sin sesión, el mismo comportamiento que la web app antigua | `az webapp auth show` frente a la app nueva; `curl` a `/api/clientes` devuelve 401 | *(pendiente)* |
+| 9 | Registro de contenedores sin usuario administrador | `az acr show --query adminUserEnabled` = `false` | *(pendiente)* |
+| 10 | Excepción: punto de acceso público del registro (ACR Basic) | Guarda código, no datos personales, y pide Entra ID. El responsable la acepta o se pasa a Premium con endpoint privado | *(pendiente)* |
+| 11 | La identidad del job es el único administrador extra de PostgreSQL | `az postgres flexible-server ad-admin list`; se borra en la retirada | *(pendiente)* |
+| 12 | El secreto de autenticación es un secreto de Container Apps | `az containerapp auth show` y `az containerapp secret list` (solo nombres) | *(pendiente)* |
+| 13 | La storage account solo admite las subredes necesarias | `az storage account show`, apartado `networkRuleSet` | *(pendiente)* |
 
 ## Dependencias (comprobado en local, T065)
 
@@ -21,4 +26,5 @@ personales: solo resultados, nombres y fechas.
 
 ## Firma
 
-Revisado por: *(pendiente)* — Fecha: *(pendiente)* — Resultado: *(pendiente)*
+Revisado por: *(pendiente)* — Fecha: *(pendiente)* — Resultado: *(pendiente)* — Excepción del
+registro aceptada: *(pendiente)*

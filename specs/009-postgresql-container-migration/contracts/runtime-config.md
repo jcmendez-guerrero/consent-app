@@ -1,61 +1,85 @@
 # Contract: Runtime Configuration and Platform Settings
 
-**Feature**: 009-postgresql-container-migration | Applies to the production app settings, `.env.example` and `DEPLOYMENT.md`.
+**Feature**: 009-postgresql-container-migration | Applies to the container app, the operations job, `.env.example` and
+`DEPLOYMENT.md`. Revised 2026-12-10 for the move to Container Apps.
 
 ## Environment variables
 
-| Variable | Before | After | Notes |
-|---|---|---|---|
-| `SQL_SERVER` | required | **removed** | |
-| `SQL_DATABASE` | required | **removed** | |
-| `SQL_AUTH_MODE`, `SQL_USER`, `SQL_PASSWORD` | local only | **removed** | |
-| `PG_HOST` | n/a | required | PostgreSQL server host name |
-| `PG_DATABASE` | n/a | required | Database name |
-| `PG_USER` | n/a | required | Database role = the identity's name (production) or a local user |
-| `PG_AUTH_MODE` | n/a | optional | `password` only for localhost; unset in production |
-| `PG_PASSWORD` | n/a | local only | Never set in production |
-| `AZURE_CLIENT_ID` | optional | optional | User-assigned identity for the database token if used |
-| `MANAGED_IDENTITY_CLIENT_ID` | required | unchanged | Blob Storage identity |
-| `BLOB_CONTAINER_NAME` | optional | unchanged | |
-| `SIWEB360_API_KEY` | optional | unchanged | |
-| `PORT` | 8080 | unchanged | |
-| `WEBSITE_NODE_DEFAULT_VERSION`, `SCM_DO_BUILD_DURING_DEPLOYMENT` | App Service | unchanged (App Service) | |
+| Variable | Old web app | Container app | Operations job | Notes |
+|---|---|---|---|---|
+| `SQL_SERVER`, `SQL_DATABASE` | required | **absent** | absent | Stay on the old web app until it is deleted |
+| `PG_HOST` | n/a | required | required | PostgreSQL server host name |
+| `PG_DATABASE` | n/a | required | required | Database name |
+| `PG_USER` | n/a | app identity name | job identity name | Database role = the Entra identity's name |
+| `AZURE_CLIENT_ID` | n/a | app identity client id | job identity client id | Selects the user-assigned identity for database tokens |
+| `PG_AUTH_MODE`, `PG_PASSWORD`, `PG_SSL` | n/a | **absent** | absent | Local development only (`localhost`) |
+| `MANAGED_IDENTITY_CLIENT_ID` | required | required, same value as today | absent | Blob Storage identity (the kept storage account) |
+| `BLOB_CONTAINER_NAME` | optional | same value as today | absent | |
+| `SIWEB360_API_KEY` | optional | same value, stored as a Container Apps secret | absent | |
+| `PORT` | 8080 | 8080 (ingress target port) | n/a | |
+| `SRC_SQL_SERVER`, `SRC_SQL_DATABASE` | n/a | absent | for `copy` and `verify` | Old SQL server, read only |
+| `TARGET_HOST_ALLOW` | n/a | absent | for `copy` and `verify` | Equals `PG_HOST` |
+| `REPORT_DIR` | n/a | absent | `/tmp/migration-reports` | The image's working directory is not writable |
+| `APP_ROLE` | n/a | absent | for `create-app-login.js` | The app identity's name |
+| `WEBSITE_NODE_DEFAULT_VERSION`, `SCM_DO_BUILD_DURING_DEPLOYMENT` | App Service | absent | absent | Not used by containers |
 
-No setting may contain a database password in production (FR-008).
+No setting may contain a database password in production (FR-008). Secrets other than database credentials (the
+authentication client secret, `SIWEB360_API_KEY`) are Container Apps secrets referenced by the variables, never plain
+values.
 
-## Database server settings (provisioned once)
+## New Azure resources (in `azu-rg-app-consent-np-01`, region Spain Central; the subnets in the VNet's group `azu-rg-vnet-np-01`)
 
-| Setting | Value |
+| Resource | Settings |
 |---|---|
-| Service / tier | Azure Database for PostgreSQL Flexible Server, Burstable B1ms (confirm in calculator) |
-| Version | 16 or newer |
-| Region | Spain Central (EU) |
-| Authentication | Microsoft Entra only (password authentication disabled) |
-| Network | Private access in the existing VNet, delegated subnet, private DNS zone; public access disabled (fallback documented in `research.md` R-11) |
-| TLS | Required |
-| Backups | Automatic; retention ≥ current SQL retention and ≥ 7 days; one restore tested |
-| Application role | Created from the app's Managed Identity; privileges limited to `SELECT, INSERT, UPDATE, DELETE` on the application tables |
-| Migration role | The Entra administrator identity, used only to run `npm run db:migrate` |
+| Subnet for PostgreSQL | In `azu-vnet-np-01`, delegated to `Microsoft.DBforPostgreSQL/flexibleServers`, `/28` or larger |
+| Subnet for Container Apps | In `azu-vnet-np-01`, delegated to `Microsoft.App/environments`, `/27` or larger, fixed at creation |
+| PostgreSQL Flexible Server | Burstable B1ms (confirm in calculator), version 16+, Entra-only authentication, private access with its private DNS zone, public access disabled, TLS required, backup retention ≥ the current SQL retention and ≥ 7 days |
+| Log Analytics workspace | 30-day retention; receives the environment's console logs |
+| Container Apps environment | Workload profiles, Consumption profile, VNet-integrated on its subnet, external ingress |
+| Container registry | ACR Basic, admin user disabled, images built with `az acr build` and tagged by git commit |
+| Container app | Single revision mode, `minReplicas = maxReplicas = 1`, 0.5 vCPU / 1 GiB, external ingress on port 8080, HTTPS only, user-assigned app identity (existing Blob identity) with `AcrPull` |
+| Operations job | Manual trigger, same image, command per run (migrate, login script, copy, verify), new user-assigned identity |
+| Job identity | New user-assigned identity: Entra administrator of the PostgreSQL server, `db_datareader` on the old SQL database, `AcrPull`; deleted at retirement |
 
-## Platform settings: App Service (default path)
+Every new resource name is listed in `DEPLOYMENT.md` (FR-021). Nothing above modifies the storage account, the web app
+or the SQL database; if the storage account restricts network access, the Container Apps subnet is added to its
+allowed networks before the rehearsal.
 
-Unchanged apart from replacing the SQL variables with the `PG_*` variables above. VNet integration, Easy Auth (Entra, `X-MS-CLIENT-PRINCIPAL-NAME`), system-assigned identity and the zip-deploy procedure stay as in `DEPLOYMENT.md`, updated for the new database.
+## Database roles
 
-## Platform settings: Container Apps (only if the hosting decision is "move")
+| Role | Created by | Rights |
+|---|---|---|
+| Entra administrators | Server creation (operator) and job identity | Run migrations and the login script only |
+| `consent_app` (`NOLOGIN`) | Migration `0002_rol_aplicacion.sql` | `SELECT, INSERT, UPDATE, DELETE` on the application tables, default privileges for future tables |
+| App identity login | `create-app-login.js` (`pgaadauth_create_principal`) | Member of `consent_app`; no DDL |
 
-| Setting | Value |
-|---|---|
-| Image | `node:22-slim` base; `npm ci`, `npm run build`, start `node server/index.js`; port 8080 |
-| Replicas | `minReplicas = 1`, `maxReplicas = 1` (keeps the 5-minute cleanup and the in-memory rate limiter correct, avoids cold starts on tablets) |
-| Environment | Created inside the existing VNet (cannot be changed later) |
-| Authentication | Built-in Entra authentication; unauthenticated requests rejected (401 for API, redirect for pages); the app registration gets the new redirect URI `https://<new-host>/.auth/login/aad/callback` |
-| Identity | System-assigned identity for the database role; user-assigned identity re-attached for Blob |
-| Variables | Same as the table above |
-| Rollback | Revision switch; the old App Service remains stopped (not deleted) for the acceptance period |
-| Old address | Redirect or documented re-pointing of tablet bookmarks and QR links (FR-025) |
+## Authentication (built-in, Entra)
+
+- Same Entra app registration as the web app; the redirect URI `https://<app host>/.auth/login/aad/callback` is added
+  before the rehearsal, and the old URI is removed at retirement.
+- Unauthenticated action and excluded paths copied from the old web app's current setting, read with
+  `az webapp auth show --name dermospa-mundo-mascotix --resource-group azu-rg-app-consent-np-01` before the app is
+  created and recorded in the rehearsal report; `/api/*` must answer 401 without a session. `/.auth/login/aad` is
+  the sign-in entry used by `Login.jsx`, and the SPA calls `/api/me` to learn who is signed in.
+- "Assignment required" and the assigned accounts live on the enterprise application and apply to both hosts.
+- The identity header `X-MS-CLIENT-PRINCIPAL-NAME` feeds `creado_por` (`server/middleware/auth.js`), unchanged.
+
+## Address
+
+- The default `https://<app>.<environment domain>.spaincentral.azurecontainerapps.io` host; no custom domain and no
+  redirect (clarification 2026-12-10).
+- Signing links and QR codes are built from `window.location.origin`, so they use the new host automatically. Saved
+  bookmarks on counter workstations and tablets are re-pointed during the switch, from the list in the cutover plan.
+
+## Publishing and going back (FR-026)
+
+- Publish: `az acr build` with the commit as tag, then `az containerapp update --image <registry>/consent-app:<tag>`.
+- Go back to the previous version: the same update with the previous tag. During the acceptance period, going back to
+  the old setup is the cutover plan's rollback (old web app and SQL), not a revision change.
 
 ## Guarantees checked in the quickstart
 
-- Unauthenticated request to `/` and `/api/clientes` is rejected.
+- Unauthenticated requests behave as on the old host (same action and excluded paths); `/api/clientes` returns 401.
 - `creado_por` of a record created through the UI equals the signed-in user's name.
-- No setting in the platform contains a database password.
+- No setting contains a database password; the other secrets are Container Apps secrets.
+- The periodic cleanup runs with one replica (logged with name and code only on error).

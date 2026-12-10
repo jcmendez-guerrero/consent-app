@@ -1,31 +1,72 @@
 # Decisión de alojamiento — spec 009
 
-Estado: **incompleto**. Faltan las cifras de Azure (T004, T050, T051), la comparación final (T052) y
-la decisión del responsable (T053). La comparación cualitativa está en `research.md` R-12.
+Estado: **decisión tomada**, a falta de las cifras (T051) y de la confirmación por escrito (T053).
+Detalle técnico en `research.md` R-12, R-15 y R-16.
 
-## Hechos del código (T050)
+## Decisión
+
+**Mover a Container Apps junto con la base de datos a PostgreSQL** (responsable, 2026-12-10, sesión
+de clarificación). La infraestructura nueva se crea en paralelo, en el grupo de recursos y la VNet
+actuales; la storage account se conserva y se reutiliza; la app usa la dirección por defecto de
+Container Apps; el ensayo se hace sobre la infraestructura nueva; tras 7 días de aceptación se borran
+la web app y la base SQL.
+
+## Capacidades (FR-020)
+
+| Capacidad | Hoy (App Service) | Container Apps | Resultado |
+| --- | --- | --- | --- |
+| Comportamiento en reposo | Siempre activo | Una réplica fija (`minReplicas = maxReplicas = 1`), sin arranque en frío | Se mantiene |
+| Inicio de sesión del personal | Easy Auth con Entra ID | Autenticación integrada, mismo registro de aplicación, nueva URI de redirección y la misma acción sin sesión | Se mantiene con cambios |
+| Conexión privada a la base de datos | Integración con la VNet | Entorno en una subred nueva delegada | Se mantiene con cambios |
+| Acceso a la storage account | Identidad asignada por usuario | La misma identidad | Se mantiene (ver red abajo) |
+| Identidades y secretos | Ajustes del App Service | Secretos de Container Apps; identidad aparte para el job | Se mantiene con cambios |
+| Despliegue repetible | Zip deploy a mano | `az acr build` y `az containerapp update --image`; volver es poner la etiqueta anterior | Se mantiene con cambios (mejora) |
+| Registros | Log stream | Log Analytics, 30 días | Se mantiene con cambios |
+| Limpieza periódica de firmas | Temporizador en el proceso | Igual, con una réplica | Se mantiene |
+| Límite de peticiones | En memoria | Igual, con una réplica | Se mantiene |
+| Dirección | `azurewebsites.net` | Dirección por defecto `azurecontainerapps.io` | Cambia: se actualizan los accesos de los equipos |
+| Operación diaria | Portal del App Service | Portal de Container Apps; job para migraciones y copia | Se mantiene con cambios |
+
+No se pierde ninguna función. Cambian la dirección y la forma de publicar.
+
+## Red de la storage account (T075)
+
+*(pendiente: si restringe el acceso por red, se añade la subred de Container Apps y nada más)*
+
+## Riesgos
+
+- La subred de Container Apps (`/27` o mayor) queda fijada al crear el entorno y puede necesitar la
+  aprobación de la landing zone.
+- La cabecera de identidad debería ser la misma que en App Service; se confirma en S11 (T079).
+- ACR Basic tiene un punto de acceso público: guarda código, nunca datos personales, y pide Entra ID.
+  Excepción que el responsable acepta en la revisión de seguridad, o se pasa a Premium con endpoint
+  privado.
+- Durante el corte hay dos direcciones; los equipos se cambian desde la lista del plan de corte.
+
+## Esfuerzo
+
+Código: `Dockerfile`, migración del rol, script del login de la app y guía de despliegue (T068 a
+T074). Operador: infraestructura y validación (T075 a T084).
+
+## Hechos del código
 
 - Un solo proceso Node sirve la API y la web. Al arrancar y cada 5 minutos borra los datos de las
   sesiones de firma combinadas caducadas (`server/index.js`): necesita una instancia siempre activa.
 - Los límites de peticiones se cuentan en memoria: con más de una instancia se multiplicarían.
-- Mientras hay una firma pendiente, el mostrador consulta la sesión cada pocos segundos.
-- El enlace y el código QR de la tablet usan el nombre de host actual; también los marcadores de las
-  tablets y la URI de redirección de Entra ID.
+- El enlace y el código QR de la tablet usan `window.location.origin`, así que siguen la dirección nueva
+  sin cambiar código.
 
-## Cifras (T004, T050, T051)
+## Cifras (T051)
 
 | Dato | Valor |
 | --- | --- |
-| SKU y coste mensual del plan de App Service | *(pendiente, portal de Azure)* |
-| Peticiones reales y patrón de inactividad | *(pendiente, portal de Azure)* |
-| Container Apps con `minReplicas: 1` y registro, coste mensual | *(pendiente, calculadora)* |
+| SKU y coste mensual del plan de App Service | *(pendiente, T004)* |
+| Coste mensual actual de Azure SQL | *(pendiente, T004)* |
+| PostgreSQL B1ms con almacenamiento y copias, coste mensual | *(pendiente, T005)* |
+| Container Apps, una réplica de 0,5 vCPU y 1 GiB, coste mensual | *(pendiente, T005)* |
+| ACR Basic y Log Analytics, coste mensual | *(pendiente, T005)* |
+| Total nuevo frente al actual | *(pendiente)* |
 
-## Recomendación provisional
+## Confirmación del responsable (T053)
 
-**Mantener App Service en esta entrega** y no mover el alojamiento a la vez que la base de datos. El
-coste que motiva el cambio es el de SQL; una réplica de Container Apps siempre activa más el registro
-probablemente cueste parecido al plan actual. Se confirma o se cambia con las cifras de arriba.
-
-## Decisión del responsable (T053)
-
-*(pendiente: aprobar o rechazar, con fecha)*
+*(pendiente: confirmar por escrito, con fecha)*

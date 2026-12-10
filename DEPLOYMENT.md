@@ -226,6 +226,11 @@ autorizada — la app pedirá el login de Microsoft antes de mostrar nada.
 
 ## 5. PostgreSQL (migración, spec 009)
 
+> **Obsoleta desde el 2026-12-10.** Esta sección describe la migración sobre el App Service actual y
+> una máquina dentro de la VNet. El plan vigente usa Container Apps y un job de operaciones
+> (`specs/009-postgresql-container-migration/plan.md`); la tarea T074 la reescribe. **No ejecutes la
+> sección 5.3**: desplegaría la versión PostgreSQL en la web app que está en producción.
+
 No ejecutes nada de esta sección sin la proyección de coste aprobada (tarea T006): crea recursos de
 pago. Los nombres entre `<...>` se eligen al crear el servidor. Para el ensayo, usa nombres propios
 (por ejemplo, con el sufijo `-ensayo`).

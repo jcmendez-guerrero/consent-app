@@ -35,6 +35,8 @@
 
 - "PostgreSQL" and "container hosting" are named because the request itself makes them the requirement (the target database and the option to evaluate); no language, framework, library or product-specific mechanism is prescribed beyond that.
 - SC-001's 30% cost target is an assumed starting figure (the request gives no number); it is recorded in Assumptions so the owner can adjust it after the baseline is captured.
-- Defaults used instead of clarification questions: 30-minute switch window, 30-day acceptance period, single production environment, and "stay on current hosting" if the evaluation does not recommend a move.
+- Defaults used instead of clarification questions: 30-minute switch window and single production environment. The
+  clarification session of 2026-12-10 replaced the 30-day acceptance period by 7 days and decided the move to container
+  hosting.
 - Design choices deliberately left for `/speckit-plan`: which PostgreSQL service tier, how data is copied, how identity-based database access is achieved, and which container platform if the decision is to move.
 - Items are ready for `/speckit-clarify` or `/speckit-plan`.
