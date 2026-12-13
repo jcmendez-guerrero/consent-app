@@ -11,6 +11,7 @@ import {
   firmadaCaducada,
   esTerminal,
   esActiva,
+  esDeOtroUsuario,
   EXPIRY_MS,
 } from "../lib/signingSession.js";
 
@@ -113,7 +114,11 @@ router.get("/sesiones/:id", async (req, res, next) => {
       .input("id", sql.NVarChar, req.params.id)
       .query("SELECT * FROM sesiones_firma WHERE id = @id");
 
-    if (!result.recordset.length) {
+    // 404 y no 403: un id ajeno no debe revelar que existe una sesión.
+    if (
+      !result.recordset.length ||
+      esDeOtroUsuario(result.recordset[0], currentUser(req))
+    ) {
       return res.status(404).json({ error: "Sesión no encontrada" });
     }
 
@@ -176,9 +181,12 @@ router.post("/sesiones/:id/consumir", async (req, res, next) => {
     const result = await pool
       .request()
       .input("id", sql.NVarChar, req.params.id)
-      .query("SELECT id FROM sesiones_firma WHERE id = @id");
+      .query("SELECT id, creado_por FROM sesiones_firma WHERE id = @id");
 
-    if (!result.recordset.length) {
+    if (
+      !result.recordset.length ||
+      esDeOtroUsuario(result.recordset[0], currentUser(req))
+    ) {
       return res.status(404).json({ error: "Sesión no encontrada" });
     }
 
@@ -204,10 +212,11 @@ router.delete("/sesiones/:id", async (req, res, next) => {
     await pool
       .request()
       .input("id", sql.NVarChar, req.params.id)
+      .input("usuario", sql.NVarChar, currentUser(req))
       .input("estado", sql.NVarChar, ESTADOS.CANCELADA).query(`
         UPDATE sesiones_firma
         SET estado = @estado, payload = NULL, resultado = NULL, actualizado_en = now()
-        WHERE id = @id
+        WHERE id = @id AND (creado_por IS NULL OR @usuario::varchar IS NULL OR creado_por = @usuario)
       `);
 
     res.status(204).end();
