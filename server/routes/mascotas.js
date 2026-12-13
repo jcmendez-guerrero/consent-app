@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { getPool, sql } from "../db/pool.js";
 import { mapMascota } from "../lib/mappers.js";
-import { uid } from "../lib/id.js";
+import { upsertMascota } from "../lib/registros.js";
 
 const router = Router();
 
@@ -21,45 +21,8 @@ router.post("/", async (req, res, next) => {
   try {
     const pool = await getPool();
     const m = req.body;
-    const id = uid("mas");
-    const result = await pool
-      .request()
-      .input("id", sql.NVarChar, id)
-      .input("cliente_id", sql.NVarChar, m.cliente_id)
-      .input("nombre", sql.NVarChar, m.nombre)
-      .input("raza", sql.NVarChar, m.raza || null)
-      .input("edad", sql.Decimal(4, 1), m.edad || null)
-      .input("peso_aprox_kg", sql.Decimal(5, 2), m.peso_aprox_kg || null)
-      .input("microchip", sql.NVarChar, m.microchip || null)
-      .input(
-        "observaciones_generales",
-        sql.NVarChar,
-        m.observaciones_generales || null,
-      )
-      .input("especie", sql.NVarChar, m.especie || "perro").query(`
-        WITH upd AS (
-          UPDATE mascotas SET
-            raza = COALESCE(@raza, raza),
-            edad = COALESCE(@edad, edad),
-            peso_aprox_kg = COALESCE(@peso_aprox_kg, peso_aprox_kg),
-            microchip = COALESCE(@microchip, microchip),
-            observaciones_generales = COALESCE(@observaciones_generales, observaciones_generales),
-            especie = @especie,
-            actualizado_en = now()
-          WHERE cliente_id = @cliente_id AND lower(nombre) = lower(@nombre)
-            -- mismo nombre pero microchips distintos = otra mascota (dos "Luna")
-            AND (@microchip::varchar IS NULL OR microchip IS NULL OR lower(microchip) = lower(@microchip))
-          RETURNING id
-        ), ins AS (
-          INSERT INTO mascotas
-            (id, cliente_id, nombre, raza, edad, peso_aprox_kg, microchip, observaciones_generales, especie)
-          SELECT @id, @cliente_id, @nombre, @raza, @edad, @peso_aprox_kg, @microchip, @observaciones_generales, @especie
-          WHERE NOT EXISTS (SELECT 1 FROM upd)
-          RETURNING id
-        )
-        SELECT id FROM upd UNION ALL SELECT id FROM ins
-      `);
-    res.status(201).json({ id: result.recordset[0].id });
+    const id = await upsertMascota(() => pool.request(), m, m.cliente_id);
+    res.status(201).json({ id });
   } catch (err) {
     next(err);
   }
