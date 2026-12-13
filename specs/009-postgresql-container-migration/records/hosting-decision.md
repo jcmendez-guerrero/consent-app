@@ -41,8 +41,17 @@ Región North Europe, a petición del responsable. Nuevo: subred `azu-snet-conse
 (10.0.131.0/27) en `azu-vnet-np-02`, Log Analytics `azu-law-consent-neu-np-01` (30 días), entorno
 `azu-cae-consent-neu-np-01`, identidad del job `azu-umi-consent-ops-np-01`, bases `consent` y
 `consent_ensayo`. Reutilizado: servidor PostgreSQL compartido `azu-psql-flex-neu-np-01`, registro
-compartido `azuacrsharedmaxnp01` e identidad de la app `azu-umi-consent-kv-np-01`. Falta la container
-app y el job (T077, T078).
+compartido `azuacrsharedmaxnp01` e identidad de Key Vault. La app usa una identidad nueva, `azu-umi-consent-app-neu-np-01`, porque
+`azu-umi-consent-kv-np-01` tiene aislamiento regional en Spain Central y Azure no la deja asignar en
+North Europe; la antigua queda como estaba. Creados también el job `azu-caj-consent-ops-np-01`
+(migraciones aplicadas en `consent_ensayo`) y la container app `azu-ca-consent-np-01` con la imagen
+`a51e9e9` y el inicio de sesión de Entra ID.
+
+## Aprobación del coste (T004, T006)
+
+2026-12-13: el responsable aprueba seguir con la nueva infraestructura sin que se hayan anotado aquí la
+línea base ni la proyección de coste. La comparación real queda para T066, tras un mes completo de
+facturación.
 
 ## Riesgos
 

@@ -253,11 +253,13 @@ ENV=azu-cae-consent-neu-np-01
 ACR=azuacrsharedmaxnp01                 # compartido (azu-rg-shared-np-01); repositorio consent-app
 APP=azu-ca-consent-np-01
 JOB=azu-caj-consent-ops-np-01           # menos de 32 caracteres
-APP_ID=azu-umi-consent-kv-np-01         # existente, en azu-rg-idm-np-01
+APP_ID=azu-umi-consent-app-neu-np-01    # nueva, en $RG: azu-umi-consent-kv-np-01 está aislada en Spain Central
 JOB_ID=azu-umi-consent-ops-np-01        # nueva, en $RG
 
-APP_ID_RES=$(az identity show -g azu-rg-idm-np-01 -n $APP_ID --query id -o tsv)
-APP_ID_CLIENT=$(az identity show -g azu-rg-idm-np-01 -n $APP_ID --query clientId -o tsv)
+# El registro usa un nombre de servidor con sufijo, no <nombre>.azurecr.io
+ACR_LS=$(az acr show --name $ACR --query loginServer -o tsv)
+APP_ID_RES=$(az identity show -g $RG -n $APP_ID --query id -o tsv)
+APP_ID_CLIENT=$(az identity show -g $RG -n $APP_ID --query clientId -o tsv)
 JOB_ID_RES=$(az identity show -g $RG -n $JOB_ID --query id -o tsv)
 JOB_ID_CLIENT=$(az identity show -g $RG -n $JOB_ID --query clientId -o tsv)
 ```
@@ -271,6 +273,7 @@ az network vnet subnet create --resource-group $RGNET --vnet-name $VNET --name $
   --address-prefixes 10.0.131.0/27 --delegations Microsoft.App/environments
 az monitor log-analytics workspace create -g $RG -n $LAW -l $LOC --retention-time 30
 az identity create -g $RG -n $JOB_ID -l $LOC
+az identity create -g $RG -n $APP_ID -l $LOC
 
 LAW_CID=$(az monitor log-analytics workspace show -g $RG -n $LAW --query customerId -o tsv)
 LAW_KEY=$(az monitor log-analytics workspace get-shared-keys -g $RG -n $LAW --query primarySharedKey -o tsv)
@@ -287,8 +290,13 @@ for OBJ in $(az identity show --ids $APP_ID_RES --query principalId -o tsv) \
   az role assignment create --assignee-object-id $OBJ --assignee-principal-type ServicePrincipal \
     --role AcrPull --scope $ACR_RES
 done
-az role assignment create --assignee-object-id "$(az identity show --ids $APP_ID_RES --query principalId -o tsv)" \
+APP_OBJ=$(az identity show --ids $APP_ID_RES --query principalId -o tsv)
+az role assignment create --assignee-object-id $APP_OBJ \
   --assignee-principal-type ServicePrincipal --role "Storage Blob Data Contributor" --scope $SA_RES
+# Solo el secreto de SIWEB360, no todo el Key Vault
+az role assignment create --assignee-object-id $APP_OBJ --assignee-principal-type ServicePrincipal \
+  --role "Key Vault Secrets User" \
+  --scope "$(az keyvault show -n azukvappmascotix01 --query id -o tsv)/secrets/azu-siweb-prod-api-key-01"
 
 # Storage: contenedor privado y solo por el endpoint privado
 az storage container-rm create --storage-account $SA -g $RG -n consentimientos --public-access off
@@ -311,8 +319,8 @@ export PGUSER=$(az postgres flexible-server microsoft-entra-admin list -g $RGPG 
 export PGPASSWORD=$(az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv)
 
 psql -d postgres -v ON_ERROR_STOP=1 <<'SQL'
-SELECT pgaadauth_create_principal('azu-umi-consent-kv-np-01', false, false)
-  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'azu-umi-consent-kv-np-01');
+SELECT pgaadauth_create_principal('azu-umi-consent-app-neu-np-01', false, false)
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'azu-umi-consent-app-neu-np-01');
 SELECT pgaadauth_create_principal('azu-umi-consent-ops-np-01', false, false)
   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'azu-umi-consent-ops-np-01');
 DO $$ BEGIN
@@ -320,7 +328,7 @@ DO $$ BEGIN
     CREATE ROLE consent_app NOLOGIN;
   END IF;
 END $$;
-GRANT consent_app TO "azu-umi-consent-kv-np-01";
+GRANT consent_app TO "azu-umi-consent-app-neu-np-01";
 GRANT "azu-umi-consent-ops-np-01" TO CURRENT_USER WITH SET TRUE;
 CREATE DATABASE consent OWNER "azu-umi-consent-ops-np-01" ENCODING 'UTF8' TEMPLATE template0;
 CREATE DATABASE consent_ensayo OWNER "azu-umi-consent-ops-np-01" ENCODING 'UTF8' TEMPLATE template0;
@@ -328,12 +336,18 @@ REVOKE CONNECT, TEMPORARY ON DATABASE consent, consent_ensayo FROM PUBLIC;
 GRANT CONNECT ON DATABASE consent, consent_ensayo TO consent_app;
 SQL
 
+# En Azure el esquema public de una base nueva es de azure_pg_admin: sin esto el job no puede crear tablas
+for DB in consent consent_ensayo; do
+  psql -d $DB -v ON_ERROR_STOP=1 -c 'ALTER SCHEMA public OWNER TO "azu-umi-consent-ops-np-01"'
+done
+
 unset PGPASSWORD
 az postgres flexible-server firewall-rule delete -g $RGPG -n $PG -r tmp-consent-setup --yes
 ```
 
 Vaciar la base de ensayo (FR-015): con el mismo acceso temporal, `DROP DATABASE consent_ensayo;`, las
-sentencias `CREATE DATABASE consent_ensayo`, `REVOKE` y `GRANT` de arriba, y `job_run server/db/migrate.js`.
+sentencias `CREATE DATABASE consent_ensayo`, `REVOKE` y `GRANT` de arriba, el `ALTER SCHEMA` de su
+base y `job_run server/db/migrate.js`.
 
 El servidor es de otro proyecto y no se ha cambiado su configuración: sigue con acceso público, la regla
 de firewall que admite cualquier servicio de Azure y la autenticación por contraseña activada. Son
@@ -343,7 +357,7 @@ excepciones anotadas en `records/security-review.md`.
 
 | Identidad | Permisos |
 |---|---|
-| `azu-umi-consent-kv-np-01` (app) | Key Vault Secrets User en `azukvappmascotix01` (ya lo tenía), AcrPull en `$ACR`, Storage Blob Data Contributor en `$SA`, login de PostgreSQL miembro de `consent_app` |
+| `azu-umi-consent-app-neu-np-01` (app) | Key Vault Secrets User solo sobre el secreto `azu-siweb-prod-api-key-01`, AcrPull en `$ACR`, Storage Blob Data Contributor en `$SA`, login de PostgreSQL miembro de `consent_app` |
 | `azu-umi-consent-ops-np-01` (job) | AcrPull en `$ACR`, dueño de `consent` y `consent_ensayo`, lectura de la SQL antigua (5.7) y de la storage antigua para copiar los PDF (T095) |
 
 ### 5.5 Imagen (T077, y cada publicación)
@@ -351,7 +365,7 @@ excepciones anotadas en `records/security-review.md`.
 ```bash
 TAG=$(git rev-parse --short HEAD)   # árbol limpio: la etiqueta debe ser el commit
 az acr build --registry $ACR --image consent-app:$TAG .
-IMAGE=$ACR.azurecr.io/consent-app:$TAG
+IMAGE=$ACR_LS/consent-app:$TAG
 ```
 
 `.dockerignore` deja fuera `.env*`, `.git`, `specs` y los informes de la copia.
@@ -363,7 +377,7 @@ Corre dentro de la red con la misma imagen: migraciones, copia y verificación.
 ```bash
 az containerapp job create --resource-group $RG --name $JOB --environment $ENV \
   --trigger-type Manual --parallelism 1 --replica-retry-limit 0 --replica-timeout 1800 \
-  --image $IMAGE --registry-server $ACR.azurecr.io --registry-identity $JOB_ID_RES \
+  --image $IMAGE --registry-server $ACR_LS --registry-identity $JOB_ID_RES \
   --mi-user-assigned $JOB_ID_RES --cpu 0.5 --memory 1.0Gi \
   --command node --args server/db/migrate.js \
   --env-vars PG_HOST=$PGHOST PG_DATABASE=$PGDB PG_USER=$JOB_ID AZURE_CLIENT_ID=$JOB_ID_CLIENT \
@@ -401,9 +415,22 @@ CREATE USER [azu-umi-consent-ops-np-01] FROM EXTERNAL PROVIDER;
 ALTER ROLE db_datareader ADD MEMBER [azu-umi-consent-ops-np-01];
 ```
 
-Es el único cambio en la base antigua; desaparece con ella en la retirada.
+Es el único cambio en la base antigua; desaparece con ella en la retirada. Hecho el 2026-12-13 desde
+la CLI con la cuenta administradora (regla temporal del firewall SQL para la IP propia, borrada
+después). Comprobación: `job_run server/db/tools/copy-from-sqlserver.js verify` lee las 8 tablas.
 
-### 5.8 Container app (T078)
+Si la conexión falla con *not accessible due to Azure Key Vault critical error* (`az sql db show`
+da `Inaccessible`), la base ha perdido el acceso a su clave TDE (`azu-key-tde-np-01`). Con la clave
+activa y el rol del Key Vault en su sitio, se revalida y vuelve a `Online` en segundos (los inicios de
+sesión pueden tardar unos minutos más):
+
+```bash
+DB_RES=$(az sql db show -g $RG -s azusqlsappconsentnp01 -n azu-sql-consent-app-01 --query id -o tsv)
+az rest --method post \
+  --url "https://management.azure.com$DB_RES/encryptionProtector/current/revalidate?api-version=2023-08-01-preview"
+```
+
+### 5.8 Container app (T078; hecha el 2026-12-13 con la imagen `a51e9e9` y `PG_DATABASE=consent_ensayo`)
 
 Valores que se copian de la web app (sin mostrarlos en pantalla):
 
@@ -411,12 +438,12 @@ Valores que se copian de la web app (sin mostrarlos en pantalla):
 OLD=dermospa-mundo-mascotix
 BLOB_CONTAINER=$(az webapp config appsettings list -n $OLD -g $RG \
   --query "[?name=='BLOB_CONTAINER_NAME'].value" -o tsv)
-# En la web app es una referencia a Key Vault: se reutiliza la misma referencia, no el valor.
-SIWEB_URI=$(az webapp config appsettings list -n $OLD -g $RG --query "[?name=='SIWEB360_API_KEY'].value" -o tsv \
-  | sed -E 's/^@Microsoft\.KeyVault\(SecretUri=(.*)\)$/\1/')
+# En la web app es una referencia a Key Vault (VaultName=azukvappmascotix01;
+# SecretName=azu-siweb-prod-api-key-01): se reutiliza el mismo secreto, no su valor.
+SIWEB_URI=https://azukvappmascotix01.vault.azure.net/secrets/azu-siweb-prod-api-key-01
 
 az containerapp create --resource-group $RG --name $APP --environment $ENV \
-  --image $IMAGE --registry-server $ACR.azurecr.io --registry-identity $APP_ID_RES \
+  --image $IMAGE --registry-server $ACR_LS --registry-identity $APP_ID_RES \
   --user-assigned $APP_ID_RES \
   --ingress external --target-port 8080 \
   --revisions-mode single --min-replicas 1 --max-replicas 1 --cpu 0.5 --memory 1.0Gi \
@@ -433,9 +460,9 @@ contraseñas de base de datos (FR-008).
 
 ### 5.9 Inicio de sesión (T078)
 
-Primero, lo que hay hoy. Anota en `records/rehearsal-report.md`
-`globalValidation.unauthenticatedClientAction`, `globalValidation.excludedPaths` y, de
-`identityProviders.azureActiveDirectory.registration`, `clientId` y `openIdIssuer`:
+Primero, lo que hay hoy (`unauthenticatedClientAction`, `excludedPaths`, `clientId`, `issuer`,
+`allowedAudiences`). Leído el 2026-12-13: `RedirectToLoginPage`, sin rutas excluidas, audiencia
+`api://<clientId>` y el mismo registro como única aplicación cliente permitida:
 
 ```bash
 az webapp auth show --name dermospa-mundo-mascotix --resource-group $RG
@@ -444,8 +471,8 @@ az webapp auth show --name dermospa-mundo-mascotix --resource-group $RG
 Después, lo mismo en la container app:
 
 ```bash
-CLIENT_ID=<clientId anotado>
-ISSUER=<openIdIssuer anotado>
+CLIENT_ID=<clientId del registro de aplicación, de az webapp auth show>
+ISSUER=https://sts.windows.net/$(az account show --query tenantId -o tsv)/v2.0
 
 # URI de redirección nueva, conservando las actuales
 URIS=$(az ad app show --id $CLIENT_ID --query "web.redirectUris" -o tsv)
@@ -458,11 +485,22 @@ az containerapp auth microsoft update --resource-group $RG --name $APP \
   --client-id $CLIENT_ID --client-secret "$SECRETO" --issuer $ISSUER --yes
 unset SECRETO
 
-# La misma acción y las mismas rutas excluidas que la web app. Con RedirectToLoginPage añade
-# --redirect-provider azureactivedirectory; sin rutas excluidas, quita --excluded-paths.
+# La misma acción que la web app y sin rutas excluidas
 az containerapp auth update --resource-group $RG --name $APP --enabled true \
-  --action <ACCION_ANOTADA> --excluded-paths <RUTAS_ANOTADAS>
+  --action RedirectToLoginPage --redirect-provider azureactivedirectory
+
+# Audiencia y única aplicación cliente permitida, como en la web app (la CLI no tiene opción para la segunda)
+U="https://management.azure.com$(az containerapp show -g $RG -n $APP --query id -o tsv)/authConfigs/current?api-version=2024-03-01"
+az rest --method get --url "$U" | python3 -c '
+import json, sys
+d = json.load(sys.stdin); a = d["properties"]["identityProviders"]["azureActiveDirectory"]
+a.setdefault("validation", {})["defaultAuthorizationPolicy"] = {"allowedApplications": ["'$CLIENT_ID'"]}
+print(json.dumps({"properties": d["properties"]}))' > /tmp/auth.json
+az rest --method put --url "$U" --body @/tmp/auth.json && rm /tmp/auth.json
 ```
+
+Hecho el 2026-12-13 (secreto `container-apps-neu`, caduca el 2027-12-13). Sin sesión, `/` redirige al
+login de Microsoft y `/api/clientes` devuelve 401, igual que la web app.
 
 La asignación obligatoria de usuarios vive en la aplicación empresarial y vale para las dos direcciones
 (sección 1.6). Comprobación: quickstart S11 (T079).
@@ -493,13 +531,13 @@ Vuelta atrás: `verify --json` completo (lista lo creado, cambiado o borrado des
 ```bash
 TAG=$(git rev-parse --short HEAD)
 az acr build --registry $ACR --image consent-app:$TAG .
-IMAGE=$ACR.azurecr.io/consent-app:$TAG
+IMAGE=$ACR_LS/consent-app:$TAG
 job_run server/db/migrate.js       # solo si la versión trae migraciones nuevas
 az containerapp update --resource-group $RG --name $APP --image $IMAGE
 
 # Volver: la etiqueta anterior
 az acr repository show-tags --name $ACR --repository consent-app --orderby time_desc -o tsv
-az containerapp update --resource-group $RG --name $APP --image $ACR.azurecr.io/consent-app:<ETIQUETA_ANTERIOR>
+az containerapp update --resource-group $RG --name $APP --image $ACR_LS/consent-app:<ETIQUETA_ANTERIOR>
 
 # Registros en vivo
 az containerapp logs show --resource-group $RG --name $APP --follow

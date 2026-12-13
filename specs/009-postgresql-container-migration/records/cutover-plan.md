@@ -96,7 +96,7 @@ reabrir en 30 minutos como máximo (SC-006).
 
 ## Aceptación (FR-019)
 
-- 7 días desde el instante de corte. Inicio: *(pendiente)*. Fin: *(pendiente)*.
+- 7 días desde el instante de corte. Inicio: 2026-12-13 12:46 UTC. Fin: 2026-12-20 12:46 UTC.
 - La web app antigua sigue parada y la base SQL intacta. No se cambia nada de ellas.
 
 ## Retirada (T092, SC-009)
@@ -111,7 +111,8 @@ recursos:
 | Base de datos SQL | `azu-sql-consent-app-01` | |
 | Servidor SQL | `azusqlsappconsentnp01` | |
 | Private endpoint de SQL y su registro DNS | `azu-pe-sqldb-app-consent-np-01` | |
-| Job de operaciones, su identidad y su entrada de administrador en PostgreSQL | *(pendiente)* | |
+| Storage account antigua (0 blobs) y su private endpoint | `azusaappconsentnp01` | |
+| Base de ensayo en PostgreSQL | `consent_ensayo` | |
 | URI de redirección antigua en el registro de aplicación | dirección `azurewebsites.net` | |
 
 No se borran: la identidad asignada por usuario del Blob (la usa la app nueva), la storage account, la
@@ -119,6 +120,23 @@ VNet y las zonas DNS compartidas, el grupo de recursos y los recursos nuevos. La
 del App Service y la zona `privatelink.database.windows.net` solo con el acuerdo del responsable de la
 red. Después: comprobar que la storage account y la app nueva siguen bien, y anotar todo en
 `records/retirement.md`.
+
+## Corte en producción (T089), 2026-12-13
+
+Decidido por el responsable tras validar la app nueva con la copia de ensayo (T081, T082). Sin ensayo
+de la vuelta atrás (T087) ni go/no-go formal (T088).
+
+| Paso | Hora (UTC) | Resultado |
+| --- | --- | --- |
+| Migraciones en `consent` desde el job | antes de las 12:44 | 0001 y 0002 aplicadas |
+| Web app antigua parada | 12:44:11 | `Stopped` |
+| `copy` a `consent` | 12:44:18–12:44:51 | Correcto |
+| `verify` | 12:44:57–12:45:26 | Sin diferencias |
+| App y job con `PG_DATABASE=consent` | 12:46:21 | Revisión `--0000001` sana, 100 % del tráfico; sin sesión, 401 |
+
+Filas: clientes 32, mascotas 36, consentimientos 39, visitas 17, tratamientos 4, visita_contactos 1,
+visita_cargos 0, sesiones_firma 1. Indisponibilidad: unos 2 min 10 s. Lo creado en la app nueva antes
+del corte quedó en `consent_ensayo`, no en `consent`.
 
 ## Resultados del ensayo (T087)
 

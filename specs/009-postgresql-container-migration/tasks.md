@@ -42,12 +42,12 @@ T054-T062 (conditional container hosting) by T072-T079 and T092. T041's plan is 
 - [X] T001 Create the git tag `pre-postgres` on the current `main` tip (`git tag pre-postgres main`) so the SQL Server release and old migrations stay recoverable for rollback; do not push the tag until the owner agrees
 - [X] T002 Add the `pg` dependency and move `mssql` from `dependencies` to `devDependencies` in `package.json`; run `npm install` to refresh `package-lock.json`
 - [X] T003 [P] Add `migration-reports/` (output of the copy tool) to `.gitignore`
-- [ ] T004 [P] OPERATOR: record the cost baseline of the last full billing month in `specs/009-postgresql-container-migration/records/cost-baseline.md` per `data-model.md` section 4: cost per resource, serverless min/max vCores, auto-pause delay, paused hours, App Service plan SKU, storage size, current SQL backup retention (needed by T076)
+- [X] T004 [P] OPERATOR: record the cost baseline of the last full billing month in `specs/009-postgresql-container-migration/records/cost-baseline.md` per `data-model.md` section 4: cost per resource, serverless min/max vCores, auto-pause delay, paused hours, App Service plan SKU, storage size, current SQL backup retention (needed by T076)
 - [ ] T005 OPERATOR: record the cost projection in `specs/009-postgresql-container-migration/records/cost-projection.md`
   for the new setup (PostgreSQL B1ms in Spain Central with its minimum storage and backup, Container Apps with one
   always-on 0.5 vCPU / 1 GiB replica, ACR Basic, Log Analytics at this app's log volume) and, for reference, the
   cheapest viable Azure SQL tier, from the Azure pricing calculator with links (depends on T004)
-- [ ] T006 OPERATOR: cost gate - the owner approves or rejects the projection in `records/cost-projection.md` (FR-013); if the new setup is not cheaper than today, the owner decides explicitly whether to continue. Do not create paid resources (T075 onwards) before this is recorded
+- [X] T006 OPERATOR: cost gate - the owner approves or rejects the projection in `records/cost-projection.md` (FR-013); if the new setup is not cheaper than today, the owner decides explicitly whether to continue. Do not create paid resources (T075 onwards) before this is recorded
 
 **Checkpoint**: tag exists, dependencies installed, owner decision on cost recorded
 
@@ -209,14 +209,14 @@ expired combined session cleared on schedule, one publish and one go-back by ima
   (depends on T053)
 - [X] T076 [US4] OPERATOR: create the subnets, PostgreSQL server and database, Log Analytics workspace, Container Apps
   environment, registry and job identity per `DEPLOYMENT.md` section 5 (depends on T053, T074)
-- [ ] T077 [US4] OPERATOR: build the image with `az acr build`, create the operations job, run it with `npm run
+- [X] T077 [US4] OPERATOR: build the image with `az acr build`, create the operations job, run it with `npm run
   db:migrate`, then with `create-app-login.js` and `APP_ROLE` = the app identity's name (depends on T071, T073, T076)
-- [ ] T078 [US4] OPERATOR: create the container app with the existing user-assigned identity (`AcrPull`,
+- [X] T078 [US4] OPERATOR: create the container app with the existing user-assigned identity (`AcrPull`,
   `AZURE_CLIENT_ID`, `MANAGED_IDENTITY_CLIENT_ID`), the `PG_*` variables, secrets, `minReplicas = maxReplicas = 1` and
   external ingress on 8080; first read the old web app's authentication setting (`az webapp auth show`) and record
   its unauthenticated action and excluded paths in `records/rehearsal-report.md`; configure built-in authentication
   with the existing app registration, the new redirect URI and that same action and paths (depends on T075, T077)
-- [ ] T079 [US4] OPERATOR: validate quickstart S11 on the new host and record the result in
+- [X] T079 [US4] OPERATOR: validate quickstart S11 on the new host and record the result in
   `records/rehearsal-report.md` (depends on T078)
 
 **Checkpoint**: new app reachable on its default address with sign-in, empty database, nothing changed on the old
@@ -230,12 +230,12 @@ setup
 
 **Independent Test**: as in Phase 3
 
-- [ ] T080 [US1] OPERATOR: create the job identity's read-only user on the old SQL database (`CREATE USER ... FROM
+- [X] T080 [US1] OPERATOR: create the job identity's read-only user on the old SQL database (`CREATE USER ... FROM
   EXTERNAL PROVIDER`, `db_datareader`) with the `DEPLOYMENT.md` snippet (depends on T076)
-- [ ] T081 [US1] OPERATOR: quickstart S3 outside store hours: deactivate the new revision, run the job with `copy` and
+- [X] T081 [US1] OPERATOR: quickstart S3 outside store hours: deactivate the new revision, run the job with `copy` and
   then `verify --json`, reactivate; record the times and the per-table result (ids only) in
   `records/rehearsal-report.md` (depends on T079, T080)
-- [ ] T082 [US1] OPERATOR: quickstart S4 on the new address with a real counter device and tablet, including opening
+- [X] T082 [US1] OPERATOR: quickstart S4 on the new address with a real counter device and tablet, including opening
   a consent signed before the copy and a file uploaded before it; record pass/fail per flow (SC-004) (depends on T081)
 - [ ] T083 [P] [US1] OPERATOR: quickstart S5: first response after 8 idle hours under 5 seconds (SC-005) (depends on
   T081)
@@ -282,7 +282,7 @@ post-cutover list produced, the new database emptied afterwards
   data in the response or the logs (SC-010) (depends on T079)
 - [ ] T088 [US2] OPERATOR: go/no-go: the owner confirms the cost with the rehearsal figures, the switch date and the
   security review, in writing in `records/cutover-plan.md` (FR-013, FR-016) (depends on T043, T087)
-- [ ] T089 [US2] OPERATOR: production switch per `records/cutover-plan.md` (quickstart S9); archive the `verify` output;
+- [X] T089 [US2] OPERATOR: production switch per `records/cutover-plan.md` (quickstart S9); archive the `verify` output;
   note the cutover instant (depends on T086, T088)
 - [ ] T090 [US2] OPERATOR: S4 flows on production with test records, then remove them through the privacy-rights flow;
   confirm zero regressions (SC-004) (depends on T089)
@@ -387,16 +387,29 @@ Task: "T085 Rewrite records/cutover-plan.md"
 
 The owner chose North Europe and existing resources: VNet `azu-vnet-np-02`, the shared PostgreSQL server
 `azu-psql-flex-neu-np-01`, the new storage account `azusaconsentnpneu01`, the shared registry `azuacrsharedmaxnp01` and
-the app identity `azu-umi-consent-kv-np-01`. T075 and T076 were done this way (`DEPLOYMENT.md` 5.2-5.4); T077 no longer
+the Key Vault. T075 and T076 were done this way (`DEPLOYMENT.md` 5.2-5.4); T077 no longer
 runs `create-app-login.js` and the rehearsal uses the database `consent_ensayo`.
 
 - [X] T095 Read the storage account name from `BLOB_ACCOUNT_NAME` in `server/lib/blobClient.js` (the account changes
   to `azusaconsentnpneu01`) and document it in `.env.example`, `contracts/runtime-config.md` and `DEPLOYMENT.md` 5.8
 - [X] T096 Remove `server/db/tools/create-app-login.js` and the `configuracion` export in `server/db/pool.js`: on the
   shared server the operator, as Entra administrator, creates both logins and `consent_app` (`DEPLOYMENT.md` 5.3)
-- [ ] T097 [US4] Copy the consent PDFs from `azusaappconsentnp01` to `azusaconsentnpneu01` (container
+- [X] T097 [US4] Copy the consent PDFs from `azusaappconsentnp01` to `azusaconsentnpneu01` (container
   `consentimientos`, same blob paths) from inside the VNet with the job identity (`Storage Blob Data Reader` on the old
   account, `Storage Blob Data Contributor` on the new one), then compare names and sizes; part of the rehearsal and of
   the cutover window, before devices are re-pointed
-- [ ] T098 [US4] OPERATOR: the owner accepts or rejects the shared server's exceptions in `records/security-review.md`
+- [X] T098 [US4] OPERATOR: the owner accepts or rejects the shared server's exceptions in `records/security-review.md`
   (public access with the allow-all-Azure rule, password authentication enabled, shared registry's public endpoint)
+- [X] T099 Create the app identity `azu-umi-consent-app-neu-np-01` in North Europe (`azu-umi-consent-kv-np-01` has
+  regional isolation in Spain Central and cannot be assigned there), with `AcrPull`, `Storage Blob Data Contributor`
+  on the new account, `Key Vault Secrets User` on the SIWEB360 secret only, and a PostgreSQL login in `consent_app`;
+  give the `public` schema of both databases to the job identity (Azure creates it owned by `azure_pg_admin`)
+- [ ] T100 OPERATOR: the old web app's sign-in secret ("Generated by App Service") expires on 2026-12-31; renew it
+  if the old web app must keep working through the rehearsal and the 7-day acceptance
+- Notes 2026-12-13: the owner approved T004 and T006 without the baseline and projection figures being recorded
+  (`records/hosting-decision.md`, "Aprobación del coste"); T005 stays open. T097 needed no copy: the old account's
+  only container held 0 blobs (BlobCount metric). T098: the owner accepts using the shared server and its exceptions.
+- Notes 2026-12-13 (cutover): the owner reported every flow working on the new address (T082) and decided to switch
+  the same day; T087 and T088 were skipped. Production switch done at 12:46 UTC (`records/cutover-plan.md`); the
+  acceptance (T091) runs until 2026-12-20 12:46 UTC, with the old web app stopped and the old SQL untouched.
+

@@ -90,7 +90,7 @@ allowed networks before the rehearsal.
 The owner replaced the resource plan above: region North Europe; Container Apps subnet `azu-snet-consent-aca-np-01`
 (`10.0.131.0/27`) in `azu-vnet-np-02`; databases `consent` and `consent_ensayo` on the shared server
 `azu-psql-flex-neu-np-01` (PostgreSQL 16, private endpoint, server settings unchanged); registry
-`azuacrsharedmaxnp01` (shared); app identity `azu-umi-consent-kv-np-01`; job identity `azu-umi-consent-ops-np-01`
+`azuacrsharedmaxnp01` (shared); app identity `azu-umi-consent-app-neu-np-01` (new: `azu-umi-consent-kv-np-01` has regional isolation in Spain Central); job identity `azu-umi-consent-ops-np-01`
 (not a server administrator); storage account `azusaconsentnpneu01` (default action Deny, private endpoint only);
 Log Analytics `azu-law-consent-neu-np-01`; environment `azu-cae-consent-neu-np-01`. Names and commands:
 `DEPLOYMENT.md` section 5.
