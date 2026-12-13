@@ -369,3 +369,14 @@ Task: "T085 Rewrite records/cutover-plan.md"
   make a port pass
 - Never change the old web app, the SQL database or the storage account before retirement, except T075 (adding the new
   subnet to the storage account's allowed networks if needed) and stopping the old web app at the switch
+
+---
+
+## Phase 9: Convergence
+
+- [X] T093 CRITICAL: remove the unused `VarChar` entry from the `sql` type shim in `server/db/pool.js` (no route
+  calls `sql.VarChar`) per Constitution I (contradicts)
+- [X] T094 Update the comments of `.env.example` for the move: say that in Azure the container app and the operations
+  job set `PG_HOST`, `PG_DATABASE`, `PG_USER` and `AZURE_CLIENT_ID` (required there, the user-assigned identity's
+  client id) and that the App Service text applies only until retirement, per plan: `.env.example` touch-point and
+  `contracts/runtime-config.md` (partial)

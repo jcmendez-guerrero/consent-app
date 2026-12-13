@@ -199,7 +199,6 @@ const tipo = () => tipo;
 
 export const sql = {
   NVarChar: tipo,
-  VarChar: tipo,
   Char: tipo,
   Bit: tipo,
   Int: tipo,
