@@ -31,7 +31,18 @@ No se pierde ninguna función. Cambian la dirección y la forma de publicar.
 
 ## Red de la storage account (T075)
 
-*(pendiente: si restringe el acceso por red, se añade la subred de Container Apps y nada más)*
+Cambio del responsable (2026-12-13): los PDF pasan a la storage nueva `azusaconsentnpneu01` (North
+Europe). Se ha dejado con regla por defecto Deny y solo su endpoint privado; contenedor `consentimientos`
+privado. La storage antigua `azusaappconsentnp01` no se toca hasta la retirada (copia: T097).
+
+## Infraestructura creada (2026-12-13)
+
+Región North Europe, a petición del responsable. Nuevo: subred `azu-snet-consent-aca-np-01`
+(10.0.131.0/27) en `azu-vnet-np-02`, Log Analytics `azu-law-consent-neu-np-01` (30 días), entorno
+`azu-cae-consent-neu-np-01`, identidad del job `azu-umi-consent-ops-np-01`, bases `consent` y
+`consent_ensayo`. Reutilizado: servidor PostgreSQL compartido `azu-psql-flex-neu-np-01`, registro
+compartido `azuacrsharedmaxnp01` e identidad de la app `azu-umi-consent-kv-np-01`. Falta la container
+app y el job (T077, T078).
 
 ## Riesgos
 

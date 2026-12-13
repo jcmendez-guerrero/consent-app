@@ -13,14 +13,14 @@
 | `PG_USER` | n/a | app identity name | job identity name | Database role = the Entra identity's name |
 | `AZURE_CLIENT_ID` | n/a | app identity client id | job identity client id | Selects the user-assigned identity for database tokens |
 | `PG_AUTH_MODE`, `PG_PASSWORD`, `PG_SSL` | n/a | **absent** | absent | Local development only (`localhost`) |
-| `MANAGED_IDENTITY_CLIENT_ID` | required | required, same value as today | absent | Blob Storage identity (the kept storage account) |
+| `MANAGED_IDENTITY_CLIENT_ID` | required | required, app identity client id | absent | Blob Storage identity |
+| `BLOB_ACCOUNT_NAME` | n/a (was fixed in code) | `azusaconsentnpneu01` | absent | Storage account for the consent PDFs (since 2026-12-13) |
 | `BLOB_CONTAINER_NAME` | optional | same value as today | absent | |
-| `SIWEB360_API_KEY` | optional | same value, stored as a Container Apps secret | absent | |
+| `SIWEB360_API_KEY` | optional | Container Apps secret referencing the same Key Vault secret | absent | |
 | `PORT` | 8080 | 8080 (ingress target port) | n/a | |
 | `SRC_SQL_SERVER`, `SRC_SQL_DATABASE` | n/a | absent | for `copy` and `verify` | Old SQL server, read only |
 | `TARGET_HOST_ALLOW` | n/a | absent | for `copy` and `verify` | Equals `PG_HOST` |
 | `REPORT_DIR` | n/a | absent | `/tmp/migration-reports` | The image's working directory is not writable |
-| `APP_ROLE` | n/a | absent | for `create-app-login.js` | The app identity's name |
 | `WEBSITE_NODE_DEFAULT_VERSION`, `SCM_DO_BUILD_DURING_DEPLOYMENT` | App Service | absent | absent | Not used by containers |
 
 No setting may contain a database password in production (FR-008). Secrets other than database credentials (the
@@ -49,9 +49,10 @@ allowed networks before the rehearsal.
 
 | Role | Created by | Rights |
 |---|---|---|
-| Entra administrators | Server creation (operator) and job identity | Run migrations and the login script only |
+| Entra administrator | The owner's account (shared server) | Creates the logins, `consent_app` and the databases |
+| Job identity login | Operator, same step | Owner of `consent` and `consent_ensayo`; runs the migrations |
 | `consent_app` (`NOLOGIN`) | Migration `0002_rol_aplicacion.sql` | `SELECT, INSERT, UPDATE, DELETE` on the application tables, default privileges for future tables |
-| App identity login | `create-app-login.js` (`pgaadauth_create_principal`) | Member of `consent_app`; no DDL |
+| App identity login | Operator as Entra administrator (`pgaadauth_create_principal`, `DEPLOYMENT.md` 5.3) | Member of `consent_app`; no DDL |
 
 ## Authentication (built-in, Entra)
 
@@ -83,3 +84,13 @@ allowed networks before the rehearsal.
 - `creado_por` of a record created through the UI equals the signed-in user's name.
 - No setting contains a database password; the other secrets are Container Apps secrets.
 - The periodic cleanup runs with one replica (logged with name and code only on error).
+
+## As built (2026-12-13)
+
+The owner replaced the resource plan above: region North Europe; Container Apps subnet `azu-snet-consent-aca-np-01`
+(`10.0.131.0/27`) in `azu-vnet-np-02`; databases `consent` and `consent_ensayo` on the shared server
+`azu-psql-flex-neu-np-01` (PostgreSQL 16, private endpoint, server settings unchanged); registry
+`azuacrsharedmaxnp01` (shared); app identity `azu-umi-consent-kv-np-01`; job identity `azu-umi-consent-ops-np-01`
+(not a server administrator); storage account `azusaconsentnpneu01` (default action Deny, private endpoint only);
+Log Analytics `azu-law-consent-neu-np-01`; environment `azu-cae-consent-neu-np-01`. Names and commands:
+`DEPLOYMENT.md` section 5.

@@ -1,7 +1,6 @@
 -- Rol de grupo de la aplicación (spec 009, contracts/runtime-config.md "Database roles").
--- Solo datos: ni DDL ni acceso a __migrations. El login de cada entorno lo crea
--- server/db/tools/create-app-login.js y se hace miembro de este rol, así que aquí no hay nombres
--- de entorno.
+-- Solo datos: ni DDL ni acceso a __migrations. El login de cada entorno lo crea quien administra el
+-- servidor y lo hace miembro de este rol (DEPLOYMENT.md, 5.3), así que aquí no hay nombres de entorno.
 
 DO $$
 BEGIN

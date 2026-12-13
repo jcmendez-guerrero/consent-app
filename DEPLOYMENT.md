@@ -226,133 +226,125 @@ autorizada — la app pedirá el login de Microsoft antes de mostrar nada.
 
 ## 5. PostgreSQL y Container Apps (migración, spec 009)
 
-La app pasa de esta web app con Azure SQL a una container app con PostgreSQL, creadas en paralelo en el
-mismo grupo de recursos y la misma VNet. La storage account se conserva. Plan completo, corte y vuelta
-atrás: `specs/009-postgresql-container-migration/` (`plan.md` y `records/cutover-plan.md`).
+La app pasa de esta web app con Azure SQL (Spain Central) a una container app en North Europe, con su
+base en el servidor PostgreSQL compartido `azu-psql-flex-neu-np-01`. Los PDF de consentimiento pasan a
+la storage `azusaconsentnpneu01`. Las dos instalaciones conviven hasta el corte. Plan completo, corte y
+vuelta atrás: `specs/009-postgresql-container-migration/` (`plan.md` y `records/cutover-plan.md`).
 
-No ejecutes nada de esta sección sin la proyección de coste aprobada (T006) y la decisión confirmada
-(T053): crea recursos de pago. Nada de aquí modifica la web app, la base SQL ni la storage account,
-salvo los pasos marcados (lectura del job en SQL, y la red de la storage account si hace falta).
-
-Los bloques son de **bash**. Se ejecutan desde la raíz del repositorio con `az login` de una cuenta con
-permisos sobre los dos grupos de recursos. Si tienes varias sesiones de Azure CLI, exporta antes el
-`AZURE_CONFIG_DIR` de la del tenant de la app.
+Los bloques son de **bash**. Se ejecutan desde la raíz del repositorio con `az login` de la cuenta
+administradora de Entra ID del servidor PostgreSQL. Si tienes varias sesiones de Azure CLI, exporta
+antes el `AZURE_CONFIG_DIR` de la del tenant de la app.
 
 ### 5.1 Nombres
 
-Propuestos según la convención actual; si la landing zone exige otros, cámbialos aquí antes de crear
-nada (FR-021).
-
 ```bash
-RG=azu-rg-app-consent-np-01
+RG=azu-rg-app-consent-np-01             # recursos nuevos
+LOC=northeurope
 RGNET=azu-rg-vnet-np-01
-VNET=azu-vnet-np-01
-LOC=spaincentral
-SUB=$(az account show --query id -o tsv)
-NETRG=/subscriptions/$SUB/resourceGroups/$RGNET/providers/Microsoft.Network
-NET=$NETRG/virtualNetworks/$VNET
-
-SNET_PG=snet-psql-consent-np-01        # /28 o mayor
-SNET_CAE=snet-cae-consent-np-01        # /27 o mayor; fija al crear el entorno
-PG=azu-psql-consent-np-01
+VNET=azu-vnet-np-02                     # North Europe, emparejada con azu-vnet-np-01
+SNET_CAE=azu-snet-consent-aca-np-01     # 10.0.131.0/27, delegada a Microsoft.App/environments
+RGPG=azu-rg-presvetcheck-np-01
+PG=azu-psql-flex-neu-np-01              # compartido (bases mmx y mmi); endpoint privado en la VNet
 PGHOST=$PG.postgres.database.azure.com
-LAW=azu-law-consent-np-01
-ENV=azu-cae-consent-np-01
-ACR=azuacrconsentnp01                  # solo minúsculas y números
+PGDB=consent_ensayo                     # ensayo; en el corte, consent
+SA=azusaconsentnpneu01                  # endpoint privado en la subred default; contenedor consentimientos
+LAW=azu-law-consent-neu-np-01
+ENV=azu-cae-consent-neu-np-01
+ACR=azuacrsharedmaxnp01                 # compartido (azu-rg-shared-np-01); repositorio consent-app
 APP=azu-ca-consent-np-01
-JOB=azu-caj-consent-ops-np-01          # menos de 32 caracteres
-JOB_ID=azu-id-consent-ops-np-01        # identidad nueva del job
-APP_ID=<identidad asignada por usuario que ya usa la web app para el Blob>
+JOB=azu-caj-consent-ops-np-01           # menos de 32 caracteres
+APP_ID=azu-umi-consent-kv-np-01         # existente, en azu-rg-idm-np-01
+JOB_ID=azu-umi-consent-ops-np-01        # nueva, en $RG
+
+APP_ID_RES=$(az identity show -g azu-rg-idm-np-01 -n $APP_ID --query id -o tsv)
+APP_ID_CLIENT=$(az identity show -g azu-rg-idm-np-01 -n $APP_ID --query clientId -o tsv)
+JOB_ID_RES=$(az identity show -g $RG -n $JOB_ID --query id -o tsv)
+JOB_ID_CLIENT=$(az identity show -g $RG -n $JOB_ID --query clientId -o tsv)
 ```
 
-`APP_ID` sale de `az webapp identity show --name dermospa-mundo-mascotix --resource-group $RG`
-(`userAssignedIdentities`: el nombre es el final del id).
+### 5.2 Red, registros, entorno e identidad del job (T075, T076; hecho el 2026-12-13)
 
-### 5.2 Red (T075, T076)
+Queda como referencia, por si hubiera que rehacerlo.
 
 ```bash
-# Rangos libres de la VNet; evita 100.100.0.0/17, 100.100.128.0/19, 100.100.160.0/19 y
-# 100.100.192.0/19, reservados por Container Apps.
-az network vnet subnet create --resource-group $RGNET --vnet-name $VNET --name $SNET_PG \
-  --address-prefixes <CIDR_/28> --delegations Microsoft.DBforPostgreSQL/flexibleServers
 az network vnet subnet create --resource-group $RGNET --vnet-name $VNET --name $SNET_CAE \
-  --address-prefixes <CIDR_/27> --delegations Microsoft.App/environments
-```
+  --address-prefixes 10.0.131.0/27 --delegations Microsoft.App/environments
+az monitor log-analytics workspace create -g $RG -n $LAW -l $LOC --retention-time 30
+az identity create -g $RG -n $JOB_ID -l $LOC
 
-Storage account (T075). Anota el resultado en `records/hosting-decision.md`:
-
-```bash
-az storage account show --name azusaappconsentnp01 --query "{publico:publicNetworkAccess, \
-  defecto:networkRuleSet.defaultAction, subredes:networkRuleSet.virtualNetworkRules[].virtualNetworkResourceId, \
-  privados:privateEndpointConnections[].name}"
-```
-
-- Acceso público abierto (`defecto` = `Allow`) o con endpoint privado: no hay que hacer nada.
-- `defecto` = `Deny` sin endpoint privado: añade la subred del entorno, y nada más:
-
-```bash
-az network vnet subnet update --resource-group $RGNET --vnet-name $VNET --name $SNET_CAE \
-  --service-endpoints Microsoft.Storage
-az storage account network-rule add --account-name azusaappconsentnp01 --subnet $NET/subnets/$SNET_CAE
-```
-
-### 5.3 PostgreSQL (T076)
-
-```bash
-# Solo Entra ID y sin acceso público. Retención: la actual de SQL (T004), nunca menos de 7 días.
-az postgres flexible-server create --resource-group $RG --name $PG --location $LOC \
-  --tier Burstable --sku-name Standard_B1ms --version 17 --storage-size 32 \
-  --backup-retention <DIAS> \
-  --microsoft-entra-auth Enabled --password-auth Disabled \
-  --subnet $NET/subnets/$SNET_PG \
-  --private-dns-zone $NETRG/privateDnsZones/$PG.private.postgres.database.azure.com
-az postgres flexible-server db create --resource-group $RG --server-name $PG --database-name consent
-
-# Tu cuenta como administradora de Entra ID (para emergencias; el trabajo lo hace el job)
-az postgres flexible-server microsoft-entra-admin create --resource-group $RG --server-name $PG \
-  --display-name "$(az ad signed-in-user show --query userPrincipalName -o tsv)" \
-  --object-id "$(az ad signed-in-user show --query id -o tsv)" --type User
-```
-
-TLS obligatorio es el valor por defecto (`require_secure_transport = ON`): no lo cambies.
-
-### 5.4 Registros, entorno, registro de contenedores e identidades (T076)
-
-```bash
-az monitor log-analytics workspace create --resource-group $RG --name $LAW --location $LOC \
-  --retention-time 30
 LAW_CID=$(az monitor log-analytics workspace show -g $RG -n $LAW --query customerId -o tsv)
 LAW_KEY=$(az monitor log-analytics workspace get-shared-keys -g $RG -n $LAW --query primarySharedKey -o tsv)
-
 az containerapp env create --resource-group $RG --name $ENV --location $LOC --enable-workload-profiles \
-  --infrastructure-subnet-resource-id $NET/subnets/$SNET_CAE \
+  --infrastructure-subnet-resource-id \
+    "$(az network vnet subnet show -g $RGNET --vnet-name $VNET -n $SNET_CAE --query id -o tsv)" \
   --logs-destination log-analytics --logs-workspace-id $LAW_CID --logs-workspace-key "$LAW_KEY"
 unset LAW_KEY
 
-az acr create --resource-group $RG --name $ACR --sku Basic --admin-enabled false --location $LOC
-az identity create --resource-group $RG --name $JOB_ID --location $LOC
-
 ACR_RES=$(az acr show --name $ACR --query id -o tsv)
-APP_ID_RES=$(az identity show -g $RG -n $APP_ID --query id -o tsv)
-APP_ID_CLIENT=$(az identity show -g $RG -n $APP_ID --query clientId -o tsv)
-APP_ID_OBJ=$(az identity show -g $RG -n $APP_ID --query principalId -o tsv)
-JOB_ID_RES=$(az identity show -g $RG -n $JOB_ID --query id -o tsv)
-JOB_ID_CLIENT=$(az identity show -g $RG -n $JOB_ID --query clientId -o tsv)
-JOB_ID_OBJ=$(az identity show -g $RG -n $JOB_ID --query principalId -o tsv)
-
-for OBJ in $APP_ID_OBJ $JOB_ID_OBJ; do
+SA_RES=$(az storage account show --name $SA --query id -o tsv)
+for OBJ in $(az identity show --ids $APP_ID_RES --query principalId -o tsv) \
+           $(az identity show --ids $JOB_ID_RES --query principalId -o tsv); do
   az role assignment create --assignee-object-id $OBJ --assignee-principal-type ServicePrincipal \
     --role AcrPull --scope $ACR_RES
 done
+az role assignment create --assignee-object-id "$(az identity show --ids $APP_ID_RES --query principalId -o tsv)" \
+  --assignee-principal-type ServicePrincipal --role "Storage Blob Data Contributor" --scope $SA_RES
 
-# La identidad del job es la segunda administradora de Entra ID: aplica migraciones y crea el login de
-# la app. Se borra en la retirada.
-az postgres flexible-server microsoft-entra-admin create --resource-group $RG --server-name $PG \
-  --display-name $JOB_ID --object-id $JOB_ID_OBJ --type ServicePrincipal
+# Storage: contenedor privado y solo por el endpoint privado
+az storage container-rm create --storage-account $SA -g $RG -n consentimientos --public-access off
+az storage account update -n $SA -g $RG --default-action Deny --bypass AzureServices
 ```
 
-Si la identidad de la app (`APP_ID`) está en otro grupo de recursos, usa ese grupo en sus `az identity
-show`.
+### 5.3 Bases y logins de PostgreSQL (T076; hecho el 2026-12-13)
+
+Con la cuenta administradora y desde tu equipo. El servidor solo admite tu IP con una regla temporal,
+que se borra al terminar. El job es dueño de las dos bases y aplica las migraciones; la app solo es
+miembro de `consent_app`. No se toca nada de `mmx` ni `mmi`.
+
+```bash
+MIIP=$(curl -s https://api.ipify.org)
+az postgres flexible-server firewall-rule create -g $RGPG -n $PG -r tmp-consent-setup \
+  --start-ip-address $MIIP --end-ip-address $MIIP
+export PGHOST PGSSLMODE=require
+export PGUSER=$(az postgres flexible-server microsoft-entra-admin list -g $RGPG -s $PG \
+  --query "[0].principalName" -o tsv)
+export PGPASSWORD=$(az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv)
+
+psql -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+SELECT pgaadauth_create_principal('azu-umi-consent-kv-np-01', false, false)
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'azu-umi-consent-kv-np-01');
+SELECT pgaadauth_create_principal('azu-umi-consent-ops-np-01', false, false)
+  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'azu-umi-consent-ops-np-01');
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'consent_app') THEN
+    CREATE ROLE consent_app NOLOGIN;
+  END IF;
+END $$;
+GRANT consent_app TO "azu-umi-consent-kv-np-01";
+GRANT "azu-umi-consent-ops-np-01" TO CURRENT_USER WITH SET TRUE;
+CREATE DATABASE consent OWNER "azu-umi-consent-ops-np-01" ENCODING 'UTF8' TEMPLATE template0;
+CREATE DATABASE consent_ensayo OWNER "azu-umi-consent-ops-np-01" ENCODING 'UTF8' TEMPLATE template0;
+REVOKE CONNECT, TEMPORARY ON DATABASE consent, consent_ensayo FROM PUBLIC;
+GRANT CONNECT ON DATABASE consent, consent_ensayo TO consent_app;
+SQL
+
+unset PGPASSWORD
+az postgres flexible-server firewall-rule delete -g $RGPG -n $PG -r tmp-consent-setup --yes
+```
+
+Vaciar la base de ensayo (FR-015): con el mismo acceso temporal, `DROP DATABASE consent_ensayo;`, las
+sentencias `CREATE DATABASE consent_ensayo`, `REVOKE` y `GRANT` de arriba, y `job_run server/db/migrate.js`.
+
+El servidor es de otro proyecto y no se ha cambiado su configuración: sigue con acceso público, la regla
+de firewall que admite cualquier servicio de Azure y la autenticación por contraseña activada. Son
+excepciones anotadas en `records/security-review.md`.
+
+### 5.4 Identidades y permisos
+
+| Identidad | Permisos |
+|---|---|
+| `azu-umi-consent-kv-np-01` (app) | Key Vault Secrets User en `azukvappmascotix01` (ya lo tenía), AcrPull en `$ACR`, Storage Blob Data Contributor en `$SA`, login de PostgreSQL miembro de `consent_app` |
+| `azu-umi-consent-ops-np-01` (job) | AcrPull en `$ACR`, dueño de `consent` y `consent_ensayo`, lectura de la SQL antigua (5.7) y de la storage antigua para copiar los PDF (T095) |
 
 ### 5.5 Imagen (T077, y cada publicación)
 
@@ -366,7 +358,7 @@ IMAGE=$ACR.azurecr.io/consent-app:$TAG
 
 ### 5.6 Job de operaciones (T077)
 
-Corre dentro de la red con la misma imagen: migraciones, login de la app, copia y verificación.
+Corre dentro de la red con la misma imagen: migraciones, copia y verificación.
 
 ```bash
 az containerapp job create --resource-group $RG --name $JOB --environment $ENV \
@@ -374,8 +366,8 @@ az containerapp job create --resource-group $RG --name $JOB --environment $ENV \
   --image $IMAGE --registry-server $ACR.azurecr.io --registry-identity $JOB_ID_RES \
   --mi-user-assigned $JOB_ID_RES --cpu 0.5 --memory 1.0Gi \
   --command node --args server/db/migrate.js \
-  --env-vars PG_HOST=$PGHOST PG_DATABASE=consent PG_USER=$JOB_ID AZURE_CLIENT_ID=$JOB_ID_CLIENT \
-    APP_ROLE=$APP_ID TARGET_HOST_ALLOW=$PGHOST REPORT_DIR=/tmp/migration-reports \
+  --env-vars PG_HOST=$PGHOST PG_DATABASE=$PGDB PG_USER=$JOB_ID AZURE_CLIENT_ID=$JOB_ID_CLIENT \
+    TARGET_HOST_ALLOW=$PGHOST REPORT_DIR=/tmp/migration-reports \
     SRC_SQL_SERVER=azusqlsappconsentnp01.database.windows.net SRC_SQL_DATABASE=azu-sql-consent-app-01
 
 # Cada ejecución: fija el comando y lánzalo (sin sobrescribir nada en el arranque).
@@ -392,23 +384,12 @@ az containerapp job logs show --resource-group $RG --name $JOB --container $JOB 
   --execution <EJECUCION> --format text
 ```
 
-Primeras ejecuciones, en este orden y con el mismo job: solo quien crea `consent_app` puede concederlo.
-
-```bash
-job_run server/db/migrate.js                    # 0001 y 0002
-job_run server/db/tools/create-app-login.js     # login de APP_ID, miembro de consent_app
-```
+Primera ejecución: `job_run server/db/migrate.js` (0001 y 0002; `consent_app` ya existe, así que 0002
+solo concede los permisos de las tablas).
 
 Espera a que cada ejecución termine antes de lanzar la siguiente. Una ejecución que sale con código
-distinto de 0 queda como fallida: `verify` sale con 2 si hay diferencias. Vaciar la base tras el ensayo
-(FR-015):
-
-```bash
-az postgres flexible-server db delete --resource-group $RG --server-name $PG --database-name consent --yes
-az postgres flexible-server db create --resource-group $RG --server-name $PG --database-name consent
-job_run server/db/migrate.js
-job_run server/db/tools/create-app-login.js
-```
+distinto de 0 queda como fallida: `verify` sale con 2 si hay diferencias. Vaciar la base tras el ensayo:
+sección 5.3.
 
 ### 5.7 Lectura de la base SQL antigua para el job (T080)
 
@@ -416,8 +397,8 @@ En el portal, **SQL database `azu-sql-consent-app-01` → Query editor**, con la
 Entra ID del servidor SQL (sustituye el nombre si `JOB_ID` es otro):
 
 ```sql
-CREATE USER [azu-id-consent-ops-np-01] FROM EXTERNAL PROVIDER;
-ALTER ROLE db_datareader ADD MEMBER [azu-id-consent-ops-np-01];
+CREATE USER [azu-umi-consent-ops-np-01] FROM EXTERNAL PROVIDER;
+ALTER ROLE db_datareader ADD MEMBER [azu-umi-consent-ops-np-01];
 ```
 
 Es el único cambio en la base antigua; desaparece con ella en la retirada.
@@ -430,18 +411,19 @@ Valores que se copian de la web app (sin mostrarlos en pantalla):
 OLD=dermospa-mundo-mascotix
 BLOB_CONTAINER=$(az webapp config appsettings list -n $OLD -g $RG \
   --query "[?name=='BLOB_CONTAINER_NAME'].value" -o tsv)
-SIWEB=$(az webapp config appsettings list -n $OLD -g $RG --query "[?name=='SIWEB360_API_KEY'].value" -o tsv)
+# En la web app es una referencia a Key Vault: se reutiliza la misma referencia, no el valor.
+SIWEB_URI=$(az webapp config appsettings list -n $OLD -g $RG --query "[?name=='SIWEB360_API_KEY'].value" -o tsv \
+  | sed -E 's/^@Microsoft\.KeyVault\(SecretUri=(.*)\)$/\1/')
 
 az containerapp create --resource-group $RG --name $APP --environment $ENV \
   --image $IMAGE --registry-server $ACR.azurecr.io --registry-identity $APP_ID_RES \
   --user-assigned $APP_ID_RES \
   --ingress external --target-port 8080 \
   --revisions-mode single --min-replicas 1 --max-replicas 1 --cpu 0.5 --memory 1.0Gi \
-  --secrets siweb360-api-key="$SIWEB" \
-  --env-vars PG_HOST=$PGHOST PG_DATABASE=consent PG_USER=$APP_ID \
-    AZURE_CLIENT_ID=$APP_ID_CLIENT MANAGED_IDENTITY_CLIENT_ID=$APP_ID_CLIENT \
+  --secrets "siweb360-api-key=keyvaultref:$SIWEB_URI,identityref:$APP_ID_RES" \
+  --env-vars PG_HOST=$PGHOST PG_DATABASE=$PGDB PG_USER=$APP_ID \
+    AZURE_CLIENT_ID=$APP_ID_CLIENT MANAGED_IDENTITY_CLIENT_ID=$APP_ID_CLIENT BLOB_ACCOUNT_NAME=$SA \
     BLOB_CONTAINER_NAME=${BLOB_CONTAINER:-consentimientos} SIWEB360_API_KEY=secretref:siweb360-api-key
-unset SIWEB
 
 APP_FQDN=$(az containerapp show -g $RG -n $APP --query properties.configuration.ingress.fqdn -o tsv)
 ```
@@ -500,6 +482,9 @@ job_run server/db/tools/copy-from-sqlserver.js verify --json  # 0 = igual, 2 = d
 az containerapp revision activate --resource-group $RG --name $APP --revision $REV
 ```
 
+En el corte real la base es `consent`: antes de copiar, `PGDB=consent` y
+`--set-env-vars PG_DATABASE=consent` en `az containerapp update` y en `az containerapp job update`.
+
 Vuelta atrás: `verify --json` completo (lista lo creado, cambiado o borrado desde el corte) y
 `verify --since <instante de corte>`; pasos en `records/cutover-plan.md`.
 
@@ -527,10 +512,12 @@ Una migración ya aplicada no se deshace al volver a la imagen anterior: las mig
 Elige un instante justo después de la copia del ensayo (T081), antes de probar flujos en la app nueva:
 
 ```bash
-az postgres flexible-server restore --resource-group $RG --name $PG-restaurado --source-server $PG \
-  --restore-time <INSTANTE_UTC_ISO8601> --subnet $NET/subnets/$SNET_PG \
-  --private-dns-zone $NETRG/privateDnsZones/$PG.private.postgres.database.azure.com
+az postgres flexible-server restore --resource-group $RG --name azu-psql-consent-restaurado \
+  --source-server "$(az postgres flexible-server show -g $RGPG -n $PG --query id -o tsv)" \
+  --restore-time <INSTANTE_UTC_ISO8601>
 ```
+
+El servidor es compartido: el restaurado lleva también `mmx` y `mmi`. Bórralo nada más comparar.
 
 Para comparar, ejecuta el job con `PG_HOST` y `TARGET_HOST_ALLOW` apuntando al restaurado y `verify`:
 los recuentos `destino=` deben coincidir con los del informe del ensayo. Después vuelve a poner

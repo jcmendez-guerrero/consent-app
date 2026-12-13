@@ -13,6 +13,11 @@ Azure SQL, in the same resource group and VNet, reusing the existing storage acc
 proof of equality, switch both hosting and database in one rehearsed offline window by moving staff devices to the new
 address, keep the old web app and SQL stopped for 7 days as the way back, then delete them from a named list.
 
+**Revision 2026-12-13 (infrastructure as built)**: North Europe instead of Spain Central; the database lives on the
+shared server `azu-psql-flex-neu-np-01` (no new server, no job administrator; the owner creates the logins); the shared
+registry `azuacrsharedmaxnp01`; the PDFs move to the new storage account `azusaconsentnpneu01` (T097). See
+`contracts/runtime-config.md`, "As built", and tasks T095-T098.
+
 Technical approach (details in [research.md](research.md)):
 
 - Swap `mssql` for `pg` in `server/db/pool.js`, keeping the `request().input().query()` surface so the consumer files

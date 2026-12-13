@@ -204,10 +204,10 @@ expired combined session cleared on schedule, one publish and one go-back by ima
   the existing app registration and the new redirect URI, publish and go back by image tag, the restore test, and the
   `db_datareader` user for the job identity on the old SQL database (an `mssql` snippet, since `server/db/pool.js` is
   now PostgreSQL only) (depends on T072)
-- [ ] T075 [US4] OPERATOR: check the storage account's network settings; if it restricts access, add the Container
+- [X] T075 [US4] OPERATOR: check the storage account's network settings; if it restricts access, add the Container
   Apps subnet to its allowed networks, changing nothing else; record the finding in `records/hosting-decision.md`
   (depends on T053)
-- [ ] T076 [US4] OPERATOR: create the subnets, PostgreSQL server and database, Log Analytics workspace, Container Apps
+- [X] T076 [US4] OPERATOR: create the subnets, PostgreSQL server and database, Log Analytics workspace, Container Apps
   environment, registry and job identity per `DEPLOYMENT.md` section 5 (depends on T053, T074)
 - [ ] T077 [US4] OPERATOR: build the image with `az acr build`, create the operations job, run it with `npm run
   db:migrate`, then with `create-app-login.js` and `APP_ROLE` = the app identity's name (depends on T071, T073, T076)
@@ -380,3 +380,23 @@ Task: "T085 Rewrite records/cutover-plan.md"
   job set `PG_HOST`, `PG_DATABASE`, `PG_USER` and `AZURE_CLIENT_ID` (required there, the user-assigned identity's
   client id) and that the App Service text applies only until retirement, per plan: `.env.example` touch-point and
   `contracts/runtime-config.md` (partial)
+
+---
+
+## Phase 10: Infrastructure as built (2026-12-13)
+
+The owner chose North Europe and existing resources: VNet `azu-vnet-np-02`, the shared PostgreSQL server
+`azu-psql-flex-neu-np-01`, the new storage account `azusaconsentnpneu01`, the shared registry `azuacrsharedmaxnp01` and
+the app identity `azu-umi-consent-kv-np-01`. T075 and T076 were done this way (`DEPLOYMENT.md` 5.2-5.4); T077 no longer
+runs `create-app-login.js` and the rehearsal uses the database `consent_ensayo`.
+
+- [X] T095 Read the storage account name from `BLOB_ACCOUNT_NAME` in `server/lib/blobClient.js` (the account changes
+  to `azusaconsentnpneu01`) and document it in `.env.example`, `contracts/runtime-config.md` and `DEPLOYMENT.md` 5.8
+- [X] T096 Remove `server/db/tools/create-app-login.js` and the `configuracion` export in `server/db/pool.js`: on the
+  shared server the operator, as Entra administrator, creates both logins and `consent_app` (`DEPLOYMENT.md` 5.3)
+- [ ] T097 [US4] Copy the consent PDFs from `azusaappconsentnp01` to `azusaconsentnpneu01` (container
+  `consentimientos`, same blob paths) from inside the VNet with the job identity (`Storage Blob Data Reader` on the old
+  account, `Storage Blob Data Contributor` on the new one), then compare names and sizes; part of the rehearsal and of
+  the cutover window, before devices are re-pointed
+- [ ] T098 [US4] OPERATOR: the owner accepts or rejects the shared server's exceptions in `records/security-review.md`
+  (public access with the allow-all-Azure rule, password authentication enabled, shared registry's public endpoint)
