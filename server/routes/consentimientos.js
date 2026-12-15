@@ -35,7 +35,7 @@ router.get("/", async (req, res, next) => {
              condiciones_preexistentes, condiciones_preexistentes_otras, autoriza_fotos,
              autoriza_comunicaciones, legal_version, legal_hash, revocado, creado_por,
              consent_blob_path, formato_aceptacion, legal_hashes, firma_sesion_id
-      FROM dbo.consentimientos ORDER BY fecha DESC`);
+      FROM consentimientos ORDER BY fecha DESC`);
     res.json(result.recordset.map(mapConsentimiento));
   } catch (err) {
     next(err);
@@ -48,7 +48,7 @@ router.get("/:id", async (req, res, next) => {
     const result = await pool
       .request()
       .input("id", sql.NVarChar, req.params.id)
-      .query("SELECT * FROM dbo.consentimientos WHERE id = @id");
+      .query("SELECT * FROM consentimientos WHERE id = @id");
     if (!result.recordset.length) {
       return res.status(404).json({ error: "Consentimiento no encontrado" });
     }
@@ -94,7 +94,7 @@ router.post("/", async (req, res, next) => {
         .request()
         .input("cliente_id", sql.NVarChar, c.cliente_id)
         .query(
-          "SELECT TOP 1 id FROM dbo.consentimientos WHERE cliente_id = @cliente_id AND estado = 'aceptado' AND revocado IS NULL",
+          "SELECT id FROM consentimientos WHERE cliente_id = @cliente_id AND estado = 'aceptado' AND revocado IS NULL LIMIT 1",
         );
       const tieneConsentimientoPrevio = earlier.recordset.length > 0;
       if (!tieneConsentimientoPrevio && !c.legal_hashes.rgpd) {
@@ -146,7 +146,7 @@ router.post("/:id/blob", upload.single("file"), async (req, res, next) => {
     const row = await pool
       .request()
       .input("id", sql.NVarChar, req.params.id)
-      .query("SELECT mascota_id FROM dbo.consentimientos WHERE id = @id");
+      .query("SELECT mascota_id FROM consentimientos WHERE id = @id");
     if (!row.recordset.length)
       return res.status(404).json({ error: "Consentimiento no encontrado" });
 
@@ -177,7 +177,7 @@ router.post("/:id/blob", upload.single("file"), async (req, res, next) => {
       .input("id", sql.NVarChar, req.params.id)
       .input("path", sql.NVarChar, blobPath)
       .query(
-        "UPDATE dbo.consentimientos SET consent_blob_path = @path WHERE id = @id",
+        "UPDATE consentimientos SET consent_blob_path = @path WHERE id = @id",
       );
 
     res.json({ blob_path: blobPath });
@@ -192,9 +192,7 @@ router.get("/:id/blob", async (req, res, next) => {
     const result = await pool
       .request()
       .input("id", sql.NVarChar, req.params.id)
-      .query(
-        "SELECT consent_blob_path FROM dbo.consentimientos WHERE id = @id",
-      );
+      .query("SELECT consent_blob_path FROM consentimientos WHERE id = @id");
     if (!result.recordset.length)
       return res.status(404).json({ error: "Consentimiento no encontrado" });
     res.json({ blob_path: result.recordset[0].consent_blob_path ?? null });
@@ -233,7 +231,7 @@ router.put("/:id", async (req, res, next) => {
       .input("autoriza_fotos", sql.Bit, !!c.autoriza_fotos)
       .input("autoriza_comunicaciones", sql.Bit, !!c.autoriza_comunicaciones)
       .query(`
-        UPDATE dbo.consentimientos SET
+        UPDATE consentimientos SET
           clausulas_respuestas = @clausulas_respuestas,
           estado = @estado,
           condiciones_preexistentes = @condiciones_preexistentes,
@@ -261,7 +259,7 @@ router.post("/:id/revocar", async (req, res, next) => {
       .request()
       .input("id", sql.NVarChar, req.params.id)
       .query(
-        "UPDATE dbo.consentimientos SET revocado = SYSUTCDATETIME() WHERE id = @id AND revocado IS NULL",
+        "UPDATE consentimientos SET revocado = now() WHERE id = @id AND revocado IS NULL",
       );
     if (!result.rowsAffected[0]) {
       return res

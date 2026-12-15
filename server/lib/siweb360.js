@@ -198,14 +198,14 @@ export async function buscarContactoCliente(pool, clienteId) {
       .request()
       .input("id", sql.NVarChar, clienteId)
       .query(
-        "SELECT nombre_apellidos, dni_nie, email, telefono FROM dbo.clientes WHERE id = @id",
+        "SELECT nombre_apellidos, dni_nie, email, telefono FROM clientes WHERE id = @id",
       );
     if (row.recordset.length) {
       cliente = row.recordset[0];
       resultado = await searchContacto(cliente);
     }
   } catch (err) {
-    console.error("[siweb360] search error (non-blocking):", err);
+    console.error("[siweb360] search error (non-blocking):", sinDatos(err));
   }
   return { resultado, cliente };
 }
@@ -237,10 +237,15 @@ export async function completarSyncCliente(
       .request()
       .input("cliente_id", sql.NVarChar, clienteId)
       .query(
-        "SELECT nombre, especie, raza, edad, peso_aprox_kg, microchip FROM dbo.mascotas WHERE cliente_id = @cliente_id",
+        "SELECT nombre, especie, raza, edad, peso_aprox_kg, microchip FROM mascotas WHERE cliente_id = @cliente_id",
       );
     await completeSync(resultado, cliente, mascotas.recordset);
   } catch (err) {
-    console.error("[siweb360] completeSync error:", err);
+    console.error("[siweb360] completeSync error:", sinDatos(err));
   }
+}
+
+// El texto de un error de base de datos puede citar valores: de esos solo se registra el código.
+function sinDatos(err) {
+  return err.esBaseDeDatos ? { name: err.name, code: err.code } : err;
 }
