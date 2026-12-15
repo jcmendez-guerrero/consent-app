@@ -14,6 +14,7 @@ import {
   guardarConsentimiento,
   consumirSesionFirma,
   consentimientoVigente,
+  refetch,
 } from "../lib/store";
 import {
   CLAUSULAS_CONSENTIMIENTO,
@@ -37,7 +38,11 @@ import {
   PrimaryButton,
   Chip,
   Aviso,
+  Estado,
+  Badge,
+  ActionBar,
 } from "../components/ui";
+import Icon from "../components/Icon";
 import BloqueAceptacion from "../components/BloqueAceptacion";
 import DispositivoFirma from "../components/DispositivoFirma";
 
@@ -344,30 +349,29 @@ export default function Consentimiento() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-brand-800">
+        <Badge>Paso 1</Badge>
+        <h1 className="font-display text-2xl font-bold text-on-surface">
           Consentimiento informado y exoneración de responsabilidad
         </h1>
-        <p className="text-sm text-brand-500">
+        <p className="text-sm text-on-surface-variant">
           Se firma una vez por mascota, en papel. Vigencia indefinida hasta
           revocación expresa por escrito.
         </p>
       </div>
 
       {cargandoDB && (
-        <div className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-brand-800 shadow-sm animate-pulse">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-          <span className="text-sm font-semibold">
-            Cargando datos e inicializando la base de datos… Por favor, espera
-            un momento.
-          </span>
-        </div>
+        <Estado
+          tipo="cargando"
+          mensaje="Cargando datos… Por favor, espera un momento."
+        />
       )}
 
       {errorDB && (
-        <Aviso tipo="error">
-          Error al conectar con la base de datos: {errorDB}. Comprueba tu
-          conexión o recarga la página.
-        </Aviso>
+        <Estado
+          tipo="error"
+          mensaje={`Error al conectar con la base de datos: ${errorDB}. Comprueba tu conexión.`}
+          onReintentar={refetch}
+        />
       )}
 
       <Card title="1 · Datos del tutor">
@@ -442,7 +446,7 @@ export default function Consentimiento() {
                   setDirty(true);
                   setMascota({ ...MASCOTA_VACIA });
                 }}
-                className="rounded-full border border-dashed border-brand-300 px-4 py-1.5 text-sm font-semibold text-brand-500 hover:bg-brand-50"
+                className="min-h-11 rounded-full border border-dashed border-brand-300 px-4 py-1.5 text-sm font-semibold text-on-surface-variant hover:bg-brand-50"
               >
                 + Nueva mascota
               </button>
@@ -457,7 +461,7 @@ export default function Consentimiento() {
             <select
               value={mascota.especie || "perro"}
               onChange={setM("especie")}
-              className="w-full rounded-xl border border-brand-200 bg-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              className="w-full rounded-xl border border-outline-variant bg-surface-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
             >
               {ESPECIES.map((e) => (
                 <option key={e} value={e}>
@@ -502,10 +506,10 @@ export default function Consentimiento() {
         title="3 · Declaraciones y aceptación de condiciones"
         subtitle="El documento se genera en blanco para que el tutor lea cada cláusula y marque él mismo si acepta o no, a mano."
       >
-        <div className="mb-4 rounded-xl border border-brand-200 bg-brand-50 p-4">
-          <h4 className="mb-2 font-semibold text-brand-700">
+        <div className="mb-4 rounded-xl border border-outline-variant bg-brand-50 p-4">
+          <h3 className="mb-2 font-semibold text-brand-700">
             Condiciones preexistentes conocidas de la mascota
-          </h4>
+          </h3>
           <div className="flex flex-wrap gap-2">
             {CONDICIONES_PREEXISTENTES_OPCIONES.map((c) => (
               <Chip
@@ -529,76 +533,79 @@ export default function Consentimiento() {
           </div>
         </div>
 
-        {error && (
-          <div className="mb-4">
-            <Aviso tipo="error">{error}</Aviso>
-          </div>
-        )}
-        {consentimientoMascota && (
-          <div className="mb-4">
-            <Aviso tipo="info">
-              Esta mascota ya tiene un consentimiento vigente. Para registrar el
-              ingreso usa la{" "}
-              <Link
-                to={`/ingreso?mascota=${mascota.id}`}
-                className="font-bold underline"
-              >
-                ficha de ingreso
-              </Link>
-              .
-            </Aviso>
-          </div>
-        )}
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          {mostrarCombinado && (
-            <PrimaryButton
-              onClick={irAIngresoCombinado}
-              disabled={!datosOk || generando}
-            >
-              ⚡ Consentimiento + ingreso (una firma)
-            </PrimaryButton>
+        <ActionBar>
+          {error && (
+            <div className="mb-4">
+              <Aviso tipo="error">{error}</Aviso>
+            </div>
           )}
-          {mostrarCombinado ? (
+          {consentimientoMascota && (
+            <div className="mb-4">
+              <Aviso tipo="info">
+                Esta mascota ya tiene un consentimiento vigente. Para registrar
+                el ingreso usa la{" "}
+                <Link
+                  to={`/ingreso?mascota=${mascota.id}`}
+                  className="font-bold underline"
+                >
+                  ficha de ingreso
+                </Link>
+                .
+              </Aviso>
+            </div>
+          )}
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            {mostrarCombinado && (
+              <PrimaryButton
+                onClick={irAIngresoCombinado}
+                disabled={!datosOk || generando}
+              >
+                ⚡ Consentimiento + ingreso (una firma)
+              </PrimaryButton>
+            )}
+            {mostrarCombinado ? (
+              <button
+                type="button"
+                onClick={() => setMostrarModalFirma(true)}
+                disabled={!datosOk || generando}
+                className="min-h-11 rounded-lg border border-brand-300 bg-surface-white px-5 py-3 text-base font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+              >
+                📱 Solo consentimiento: firmar en dispositivo
+              </button>
+            ) : (
+              <PrimaryButton
+                onClick={() => setMostrarModalFirma(true)}
+                disabled={!datosOk || generando}
+              >
+                📱 Firmar en dispositivo de la tienda
+              </PrimaryButton>
+            )}
             <button
               type="button"
-              onClick={() => setMostrarModalFirma(true)}
+              onClick={generarEImprimir}
               disabled={!datosOk || generando}
-              className="rounded-xl border border-brand-300 bg-white px-5 py-3 text-base font-bold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+              className="min-h-11 rounded-lg border border-brand-300 bg-surface-white px-5 py-3 text-base font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
             >
-              📱 Solo consentimiento: firmar en dispositivo
+              {generando
+                ? "Generando…"
+                : mostrarCombinado
+                  ? "Solo consentimiento: imprimir en papel"
+                  : "Generar e imprimir consentimiento en papel"}
             </button>
-          ) : (
-            <PrimaryButton
-              onClick={() => setMostrarModalFirma(true)}
-              disabled={!datosOk || generando}
-            >
-              📱 Firmar en dispositivo de la tienda
-            </PrimaryButton>
-          )}
-          <button
-            type="button"
-            onClick={generarEImprimir}
-            disabled={!datosOk || generando}
-            className="rounded-xl border border-brand-300 bg-white px-5 py-3 text-base font-bold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
-          >
-            {generando
-              ? "Generando…"
-              : mostrarCombinado
-                ? "Solo consentimiento: imprimir en papel"
-                : "Generar e imprimir consentimiento en papel"}
-          </button>
-          {!datosOk && (
-            <span className="text-sm text-brand-500">
-              Faltan datos obligatorios del tutor o la mascota.
-            </span>
-          )}
-        </div>
+            {!datosOk && (
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-on-surface">
+                <Icon name="warning" size={18} className="text-warning" />
+                Faltan datos obligatorios del tutor o la mascota.
+              </span>
+            )}
+          </div>
+        </ActionBar>
 
         <div className="space-y-4">
           <div>
-            <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-brand-600">
+            <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-brand-600">
               A · Condiciones de prestación del servicio
-            </h4>
+            </h3>
             <BloqueAceptacion
               titulo="1. Términos y condiciones del servicio (Cláusulas 1 a 5)"
               resumen={RESUMEN_TERMINOS}
@@ -608,9 +615,9 @@ export default function Consentimiento() {
           </div>
 
           <div>
-            <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-brand-600">
+            <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-brand-600">
               B · Protección de datos personales (RGPD) y comunicaciones
-            </h4>
+            </h3>
             <div className="space-y-3">
               {!tieneConsentimientoPrevio && (
                 <BloqueAceptacion
@@ -634,9 +641,9 @@ export default function Consentimiento() {
           </div>
 
           <div>
-            <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-brand-600">
+            <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-brand-600">
               C · Fotografías y redes sociales (opcional)
-            </h4>
+            </h3>
             <BloqueAceptacion
               titulo="4. Fotografías y redes sociales (opcional)"
               resumen={RESUMEN_IMAGENES}

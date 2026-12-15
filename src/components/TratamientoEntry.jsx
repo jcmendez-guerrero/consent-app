@@ -53,10 +53,10 @@ export default function TratamientoEntry({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-brand-200 bg-brand-50 p-4">
-      <h4 className="font-semibold text-brand-800">
+    <div className="space-y-3 rounded-xl border border-outline-variant bg-brand-50 p-4">
+      <h3 className="font-semibold text-on-surface">
         Registrar en historial de tratamientos
-      </h4>
+      </h3>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Servicio / tratamiento realizado" required>

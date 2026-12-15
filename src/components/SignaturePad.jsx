@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState, useCallback } from "react";
+import Icon from "./Icon";
 
 /**
  * Lienzo de captura de firma manuscrita:
@@ -98,17 +99,18 @@ export default function SignaturePad({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <label className="text-sm font-semibold text-brand-800">{label}</label>
+        <label className="text-sm font-semibold text-on-surface">{label}</label>
         <button
           type="button"
           onClick={handleLimpiar}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-3 text-xs font-semibold text-brand-600 hover:bg-brand-100"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-outline-variant px-3 text-sm font-semibold text-brand-700 hover:bg-surface-ice"
         >
+          <Icon name="refresh" size={18} />
           Borrar firma
         </button>
       </div>
 
-      <div className="relative overflow-hidden rounded-xl border-2 border-dashed border-brand-300 bg-white shadow-inner">
+      <div className="relative overflow-hidden rounded-xl border-2 border-dashed border-outline-variant bg-surface-white">
         <canvas
           ref={canvasRef}
           style={{ height: `${height}px`, width: "100%", touchAction: "none" }}
@@ -119,7 +121,7 @@ export default function SignaturePad({
           className="cursor-crosshair block"
         />
         {!tieneTrazos && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-brand-400 font-medium">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-on-surface-variant font-medium">
             Firma aquí con el dedo o puntero
           </div>
         )}

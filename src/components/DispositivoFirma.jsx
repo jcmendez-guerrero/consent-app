@@ -5,6 +5,8 @@ import {
   consultarSesionFirma,
   cancelarSesionFirma,
 } from "../lib/store";
+import { Aviso, Badge } from "./ui";
+import Icon from "./Icon";
 
 export default function DispositivoFirma({
   tipo,
@@ -107,17 +109,17 @@ export default function DispositivoFirma({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/60 p-4"
     >
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl text-center">
-        <h3 className="text-lg font-bold text-brand-800">
+      <div className="w-full max-w-md rounded-xl bg-surface-white p-6 shadow-2xl text-center">
+        <h3 className="font-display text-lg font-bold text-on-surface">
           {tipo === "ingreso_combinado"
             ? "Consentimiento e ingreso: firma única en el dispositivo"
             : "Firma en dispositivo de la tienda"}
         </h3>
 
         {estado === "iniciando" && (
-          <div className="py-12 text-sm text-brand-500 font-medium">
+          <div className="py-12 text-sm text-on-surface-variant font-medium">
             Generando sesión de firma segura…
           </div>
         )}
@@ -133,22 +135,17 @@ export default function DispositivoFirma({
                 <img
                   src={qrUrl}
                   alt="QR para firmar en tablet"
-                  className="rounded-xl border border-brand-200 shadow-sm"
+                  className="rounded-xl border border-outline-variant shadow-sm"
                 />
               </div>
             )}
-            <p className="text-xs text-brand-400">
-              Esperando conexión del dispositivo…
-            </p>
+            <Badge tipo="info">Esperando conexión del dispositivo…</Badge>
           </div>
         )}
 
         {estado === "conectada" && (
           <div className="py-8 space-y-3">
-            <div className="text-4xl animate-pulse">📱</div>
-            <p className="text-base font-bold text-brand-800">
-              Dispositivo conectado
-            </p>
+            <Badge tipo="ok">Dispositivo conectado</Badge>
             <p className="text-sm text-brand-600">
               Esperando la revisión y firma del tutor en el dispositivo…
             </p>
@@ -157,8 +154,12 @@ export default function DispositivoFirma({
 
         {estado === "firmada" && (
           <div className="py-8 space-y-3">
-            <div className="text-4xl text-emerald-600">✓</div>
-            <p className="text-base font-bold text-emerald-800">
+            <Icon
+              name="check_circle"
+              size={40}
+              className="mx-auto text-success"
+            />
+            <p className="text-base font-bold text-success">
               ¡Documento firmado!
             </p>
             <p className="text-sm text-brand-600">
@@ -169,10 +170,8 @@ export default function DispositivoFirma({
 
         {estado === "expirada" && (
           <div className="py-6 space-y-4">
-            <p className="text-base font-bold text-amber-800">
-              Sesión caducada
-            </p>
-            <p className="text-xs text-brand-500">
+            <Aviso tipo="warning">Sesión caducada</Aviso>
+            <p className="text-xs text-on-surface-variant">
               Han transcurrido 10 minutos de inactividad o la sesión fue
               cerrada.
             </p>
@@ -180,14 +179,14 @@ export default function DispositivoFirma({
               <button
                 type="button"
                 onClick={() => setIntento((n) => n + 1)}
-                className="rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-700"
+                className="min-h-11 rounded-lg bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-700"
               >
                 Reintentar
               </button>
               <button
                 type="button"
                 onClick={onUsarPapel}
-                className="rounded-xl border border-brand-300 px-4 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-50"
+                className="min-h-11 rounded-lg border border-brand-300 px-4 py-2.5 text-xs font-semibold text-brand-700 hover:bg-brand-50"
               >
                 Usar papel
               </button>
@@ -197,19 +196,19 @@ export default function DispositivoFirma({
 
         {estado === "error" && (
           <div className="py-6 space-y-4">
-            <p className="text-base font-bold text-red-700">{errorMsg}</p>
+            <Aviso tipo="error">{errorMsg}</Aviso>
             <div className="flex justify-center gap-3">
               <button
                 type="button"
                 onClick={() => setIntento((n) => n + 1)}
-                className="rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-700"
+                className="min-h-11 rounded-lg bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-700"
               >
                 Reintentar
               </button>
               <button
                 type="button"
                 onClick={onUsarPapel}
-                className="rounded-xl border border-brand-300 px-4 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-50"
+                className="min-h-11 rounded-lg border border-brand-300 px-4 py-2.5 text-xs font-semibold text-brand-700 hover:bg-brand-50"
               >
                 Usar papel
               </button>
@@ -217,18 +216,18 @@ export default function DispositivoFirma({
           </div>
         )}
 
-        <div className="mt-6 pt-4 border-t border-brand-100 flex justify-between gap-3">
+        <div className="mt-6 pt-4 border-t border-outline-variant flex justify-between gap-3">
           <button
             type="button"
             onClick={onUsarPapel}
-            className="text-xs font-semibold text-brand-600 hover:text-brand-800"
+            className="text-xs font-semibold text-brand-600 hover:text-on-surface"
           >
             Cambiar a firma en papel
           </button>
           <button
             type="button"
             onClick={handleCerrar}
-            className="rounded-lg border border-brand-200 px-4 py-2 text-xs font-bold text-brand-700 hover:bg-brand-100"
+            className="min-h-11 rounded-lg border border-outline-variant px-4 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"
           >
             Cancelar
           </button>

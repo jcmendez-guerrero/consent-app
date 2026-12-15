@@ -23,7 +23,7 @@ import {
 } from "../lib/legal";
 import BloqueAceptacion from "../components/BloqueAceptacion";
 import SignaturePad from "../components/SignaturePad";
-import { Aviso, PrimaryButton } from "../components/ui";
+import { Aviso, PrimaryButton, Estado } from "../components/ui";
 
 export default function FirmaRemota() {
   const { token } = useParams();
@@ -155,23 +155,21 @@ export default function FirmaRemota() {
 
   if (cargando) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <p className="text-sm font-semibold text-brand-600">
-          Cargando documento para firma…
-        </p>
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4">
+        <Estado tipo="cargando" mensaje="Cargando documento para firma…" />
       </div>
     );
   }
 
   if (paso === "caducada") {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-lg border border-brand-200">
-          <div className="text-4xl text-amber-600 mb-2">⏱️</div>
-          <h2 className="text-lg font-bold text-brand-800">
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-xl bg-surface-white p-6 text-center shadow-lg border border-outline-variant">
+          <div className="text-4xl text-on-surface mb-2">⏱️</div>
+          <h2 className="font-display text-lg font-bold text-on-surface">
             Sesión no disponible
           </h2>
-          <p className="mt-2 text-xs text-brand-500">
+          <p className="mt-2 text-xs text-on-surface-variant">
             Esta sesión de firma ha caducado, ha sido cancelada o ya ha sido
             completada. Por seguridad, no se muestran datos personales.
           </p>
@@ -182,15 +180,17 @@ export default function FirmaRemota() {
 
   if (paso === "gracias") {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-2xl bg-white p-8 text-center shadow-xl border border-brand-200">
-          <div className="text-5xl text-emerald-600 mb-3">✓</div>
-          <h2 className="text-xl font-bold text-brand-800">¡Muchas gracias!</h2>
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-xl bg-surface-white p-8 text-center shadow-xl border border-outline-variant">
+          <div className="text-5xl text-success mb-3">✓</div>
+          <h2 className="font-display text-xl font-bold text-on-surface">
+            ¡Muchas gracias!
+          </h2>
           <p className="mt-2 text-sm text-brand-600">
             El documento ha sido firmado y transferido al mostrador
             correctamente.
           </p>
-          <p className="mt-4 text-xs font-semibold text-brand-400">
+          <p className="mt-4 text-xs font-semibold text-on-surface-variant">
             Ya puedes devolver el dispositivo al personal de la tienda.
           </p>
         </div>
@@ -216,12 +216,12 @@ export default function FirmaRemota() {
       : !!decisionTerminos;
 
   return (
-    <div className="min-h-screen bg-brand-50/40 p-4 sm:p-6 flex flex-col justify-between">
+    <div className="min-h-[calc(100vh-4rem)] p-4 sm:p-6 flex flex-col justify-between">
       <div className="mx-auto w-full max-w-2xl space-y-5">
         {/* Cabecera mínima */}
-        <div className="rounded-2xl border border-brand-200 bg-white p-4 shadow-sm flex items-center justify-between">
+        <div className="rounded-xl border border-outline-variant bg-surface-white p-4 shadow-sm flex items-center justify-between">
           <div>
-            <h1 className="text-base font-bold text-brand-800">
+            <h1 className="font-display text-base font-bold text-on-surface">
               {esCombinada
                 ? "Consentimiento e ingreso: firma única · DermoSpa"
                 : esConsentimiento
@@ -230,7 +230,7 @@ export default function FirmaRemota() {
                     ? "Ficha de entrega y salida · DermoSpa"
                     : "Ficha de ingreso · DermoSpa"}
             </h1>
-            <p className="text-xs text-brand-500">
+            <p className="text-xs text-on-surface-variant">
               Tutor: <strong>{payload.cliente?.nombre_apellidos || "—"}</strong>{" "}
               · Mascota: <strong>{payload.mascota?.nombre || "—"}</strong>
             </p>
@@ -238,21 +238,23 @@ export default function FirmaRemota() {
           <button
             type="button"
             onClick={handleCancelar}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-brand-200 px-3 py-1.5 text-xs font-bold text-brand-600 hover:bg-brand-50"
+            className="min-h-11 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-outline-variant px-3 py-1.5 text-xs font-semibold text-brand-600 hover:bg-brand-50"
           >
             Cancelar
           </button>
         </div>
 
-        {error && <Aviso tipo="error">{error}</Aviso>}
+        {error && paso !== "firma_tienda" && (
+          <Aviso tipo="error">{error}</Aviso>
+        )}
 
         {/* PASO 1: REVISIÓN DE CONDICIONES Y DECISIONES */}
         {paso === "revision" && (
           <div className="space-y-4">
             {esCombinada ? (
               <>
-                <div className="rounded-xl border border-brand-200 bg-white p-4 text-sm space-y-1.5">
-                  <div className="font-bold text-base text-brand-800">
+                <div className="rounded-xl border border-outline-variant bg-surface-white p-4 text-sm space-y-1.5">
+                  <div className="font-bold text-base text-on-surface">
                     Resumen del ingreso
                   </div>
                   <p>
@@ -271,7 +273,7 @@ export default function FirmaRemota() {
                     </p>
                   )}
                   {tratamientosPrevios.length > 0 && (
-                    <ul className="space-y-0.5 border-t border-brand-100 pt-1.5">
+                    <ul className="space-y-0.5 border-t border-outline-variant pt-1.5">
                       {tratamientosPrevios.map((t, i) => (
                         <li key={i}>
                           <strong>Tratamiento acordado:</strong> {t.descripcion}{" "}
@@ -280,7 +282,7 @@ export default function FirmaRemota() {
                       ))}
                     </ul>
                   )}
-                  <p className="border-t border-brand-100 pt-1.5 font-bold text-brand-800">
+                  <p className="border-t border-outline-variant pt-1.5 font-bold text-on-surface">
                     Total presupuestado: {totalPresupuestado} €
                   </p>
                 </div>
@@ -341,8 +343,8 @@ export default function FirmaRemota() {
                   <span className="text-xs font-bold text-brand-600 uppercase tracking-wide">
                     4 · Condiciones de ingreso y firma única
                   </span>
-                  <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4 text-sm text-brand-700">
-                    <div className="font-bold text-brand-800">
+                  <div className="rounded-xl border border-outline-variant bg-brand-50/50 p-4 text-sm text-brand-700">
+                    <div className="font-bold text-on-surface">
                       {CLAUSULA_FIRMA_UNICA.titulo}
                     </div>
                     <p className="mt-1">{CLAUSULA_FIRMA_UNICA.texto}</p>
@@ -413,8 +415,8 @@ export default function FirmaRemota() {
               </>
             ) : esEntrega ? (
               <>
-                <div className="rounded-xl border border-brand-200 bg-white p-4 text-xs space-y-1.5">
-                  <div className="font-bold text-sm text-brand-800">
+                <div className="rounded-xl border border-outline-variant bg-surface-white p-4 text-xs space-y-1.5">
+                  <div className="font-bold text-sm text-on-surface">
                     Resumen del servicio y recogida
                   </div>
                   <p>
@@ -430,12 +432,12 @@ export default function FirmaRemota() {
                     </p>
                   )}
                   {payload.recargo_por_demora > 0 && (
-                    <p className="text-amber-700 font-semibold">
+                    <p className="text-on-surface font-semibold">
                       ⚠️ Demora de recogida: recargo de{" "}
                       {payload.recargo_por_demora} € aplicado.
                     </p>
                   )}
-                  <p className="text-sm font-bold text-brand-800 pt-1 border-t border-brand-100">
+                  <p className="text-sm font-bold text-on-surface pt-1 border-t border-outline-variant">
                     Total a abonar: {payload.total ?? payload.precio} €
                   </p>
                 </div>
@@ -443,8 +445,8 @@ export default function FirmaRemota() {
                 {((payload.cuidados_checklist &&
                   payload.cuidados_checklist.length > 0) ||
                   payload.notas_cuidado_entrega) && (
-                  <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4 text-xs space-y-2">
-                    <div className="font-bold text-brand-800">
+                  <div className="rounded-xl border border-outline-variant bg-brand-50/50 p-4 text-xs space-y-2">
+                    <div className="font-bold text-on-surface">
                       Cuidados posteriores recomendados
                     </div>
                     {payload.cuidados_checklist &&
@@ -455,9 +457,7 @@ export default function FirmaRemota() {
                               key={c}
                               className="flex items-center gap-1.5 text-brand-700"
                             >
-                              <span className="text-emerald-600 font-bold">
-                                ✓
-                              </span>{" "}
+                              <span className="text-success font-bold">✓</span>{" "}
                               {c}
                             </li>
                           ))}
@@ -491,7 +491,7 @@ export default function FirmaRemota() {
               </>
             ) : (
               <>
-                <div className="rounded-xl border border-brand-200 bg-white p-4 text-xs space-y-1">
+                <div className="rounded-xl border border-outline-variant bg-surface-white p-4 text-xs space-y-1">
                   <p>
                     <strong>Servicios:</strong>{" "}
                     {(payload.servicios || []).join(", ") || "Dermospa"}
@@ -534,11 +534,11 @@ export default function FirmaRemota() {
 
         {/* PASO 2: FIRMA DEL TUTOR */}
         {paso === "firma_tutor" && (
-          <div className="rounded-2xl border border-brand-200 bg-white p-5 shadow-sm space-y-4">
-            <h3 className="font-bold text-base text-brand-800">
+          <div className="rounded-xl border border-outline-variant bg-surface-white p-5 shadow-sm space-y-4">
+            <h3 className="font-display font-bold text-base text-on-surface">
               Paso 1 de 2: Firma del tutor
             </h3>
-            <p className="text-xs text-brand-500">
+            <p className="text-xs text-on-surface-variant">
               Por favor, firma en el recuadro a continuación para confirmar las
               declaraciones y autorizaciones anteriores:
             </p>
@@ -551,7 +551,7 @@ export default function FirmaRemota() {
               <button
                 type="button"
                 onClick={() => setPaso("revision")}
-                className="text-xs font-bold text-brand-600 hover:underline py-2"
+                className="min-h-11 text-xs font-semibold text-brand-600 hover:underline py-2"
               >
                 ← Volver a revisar
               </button>
@@ -567,9 +567,9 @@ export default function FirmaRemota() {
 
         {/* PASO 3: TRASPASO AL PERSONAL DE LA TIENDA */}
         {paso === "traspaso" && (
-          <div className="rounded-2xl border border-brand-200 bg-white p-8 shadow-sm text-center space-y-4">
+          <div className="rounded-xl border border-outline-variant bg-surface-white p-8 shadow-sm text-center space-y-4">
             <div className="text-4xl">🤝</div>
-            <h3 className="text-lg font-bold text-brand-800">
+            <h3 className="font-display text-lg font-bold text-on-surface">
               Entrega el dispositivo al personal
             </h3>
             <p className="text-sm text-brand-600">
@@ -581,7 +581,7 @@ export default function FirmaRemota() {
               <button
                 type="button"
                 onClick={() => setPaso("firma_tienda")}
-                className="rounded-xl bg-brand-600 px-6 py-3.5 text-sm font-bold text-white shadow hover:bg-brand-700"
+                className="min-h-11 rounded-lg bg-brand-600 px-6 py-3.5 text-sm font-semibold text-white shadow hover:bg-brand-700"
               >
                 Soy personal de Mundo Mascotix →
               </button>
@@ -591,11 +591,11 @@ export default function FirmaRemota() {
 
         {/* PASO 4: FIRMA DE LA TIENDA Y ENVÍO */}
         {paso === "firma_tienda" && (
-          <div className="rounded-2xl border border-brand-200 bg-white p-5 shadow-sm space-y-4">
-            <h3 className="font-bold text-base text-brand-800">
+          <div className="rounded-xl border border-outline-variant bg-surface-white p-5 shadow-sm space-y-4">
+            <h3 className="font-display font-bold text-base text-on-surface">
               Paso 2 de 2: Firma de Mundo Mascotix
             </h3>
-            <p className="text-xs text-brand-500">
+            <p className="text-xs text-on-surface-variant">
               Firma del representante del centro para validar y completar el
               documento:
             </p>
@@ -604,11 +604,12 @@ export default function FirmaRemota() {
               onChange={setFirmaTienda}
               height={190}
             />
+            {error && <Aviso tipo="error">{error}</Aviso>}
             <div className="flex justify-between pt-2">
               <button
                 type="button"
                 onClick={() => setPaso("traspaso")}
-                className="text-xs font-bold text-brand-600 hover:underline py-2"
+                className="min-h-11 text-xs font-semibold text-brand-600 hover:underline py-2"
               >
                 ← Volver
               </button>
@@ -623,7 +624,7 @@ export default function FirmaRemota() {
         )}
       </div>
 
-      <footer className="mt-8 text-center text-xs text-brand-400">
+      <footer className="mt-8 text-center text-xs text-on-surface-variant">
         DermoSpa Veterinario · Mundo Mascotix
       </footer>
     </div>

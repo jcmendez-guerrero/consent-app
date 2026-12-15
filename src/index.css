@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Inter", ui-sans-serif, sans-serif;
 
   /* Paleta Mundo Mascotix (coolors) */
   --color-brand-50: #f2f8f9;
@@ -18,9 +19,44 @@
   --color-sev-leve: #f2c94c;
   --color-sev-moderado: #f2994a;
   --color-sev-urgente: #eb5757;
+
+  /* Superficies, texto y estados (valores semánticos de Stitch, spec 010) */
+  --color-surface-ice: #f2f8f9;
+  --color-surface-white: #fff;
+  --color-on-surface: #002028;
+  --color-on-surface-variant: #3f484d;
+  --color-outline: #6f787d;
+  --color-outline-variant: #bfc8cd;
+  --color-success: #2b774b; /* Stitch #2E7D4F oscurecido para AA sobre success-subtle */
+  --color-success-subtle: #e8f5ee;
+  --color-warning: #c87d0e;
+  --color-warning-subtle: #fef7ec;
+  --color-danger: #b3261e;
+  --color-danger-subtle: #fdf2f2;
+  --color-info: #016581;
+  --color-info-subtle: #e5f4f7;
 }
 
 body {
-  background-color: var(--color-brand-50);
-  color: var(--color-brand-900);
+  background-color: var(--color-surface-ice);
+  color: var(--color-on-surface);
+}
+
+/* Entrada del menú lateral en pantallas pequeñas (spec 010) */
+@keyframes entrar {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
 }

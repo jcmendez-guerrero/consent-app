@@ -8,6 +8,7 @@ import {
   guardarVisita,
   consumirSesionFirma,
   fetchVisita,
+  refetch,
 } from "../lib/store";
 import {
   CLAUSULAS_INGRESO,
@@ -30,6 +31,9 @@ import {
   Chip,
   Aviso,
   inputCls,
+  Estado,
+  Badge,
+  ActionBar,
 } from "../components/ui";
 import PetSchematic from "../components/PetSchematic";
 import TratamientoEntry from "../components/TratamientoEntry";
@@ -273,29 +277,28 @@ export default function Entrega() {
     return (
       <div className="space-y-5">
         <div>
-          <h1 className="text-2xl font-bold text-brand-800">
+          <Badge>Paso 3</Badge>
+          <h1 className="font-display text-2xl font-bold text-on-surface">
             Ficha de entrega de la mascota
           </h1>
-          <p className="text-sm text-brand-500">
+          <p className="text-sm text-on-surface-variant">
             Selecciona la visita abierta que quieres cerrar.
           </p>
         </div>
 
         {cargandoDB && (
-          <div className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-brand-800 shadow-sm animate-pulse">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-            <span className="text-sm font-semibold">
-              Cargando datos e inicializando la base de datos… Por favor, espera
-              un momento.
-            </span>
-          </div>
+          <Estado
+            tipo="cargando"
+            mensaje="Cargando datos… Por favor, espera un momento."
+          />
         )}
 
         {errorDB && (
-          <Aviso tipo="error">
-            Error al conectar con la base de datos: {errorDB}. Comprueba tu
-            conexión o recarga la página.
-          </Aviso>
+          <Estado
+            tipo="error"
+            mensaje={`Error al conectar con la base de datos: ${errorDB}. Comprueba tu conexión.`}
+            onReintentar={refetch}
+          />
         )}
         <Card
           title="Imprimir ficha en blanco"
@@ -305,7 +308,7 @@ export default function Entrega() {
             type="button"
             onClick={imprimirBlanco}
             disabled={imprimiendo}
-            className="rounded-lg border border-brand-300 px-3 py-1.5 text-sm font-semibold text-brand-600 hover:bg-brand-100 disabled:opacity-50"
+            className="min-h-11 rounded-lg border border-brand-300 px-3 py-1.5 text-sm font-semibold text-brand-600 hover:bg-brand-100 disabled:opacity-50"
           >
             Imprimir ficha de entrega en blanco
           </button>
@@ -330,13 +333,13 @@ export default function Entrega() {
                 <li key={visita.id}>
                   <Link
                     to={`/entrega/${visita.id}`}
-                    className="block rounded-xl border border-brand-200 bg-white px-4 py-3 transition hover:bg-brand-50"
+                    className="min-h-11 block rounded-lg border border-outline-variant bg-surface-white px-4 py-3 transition hover:bg-brand-50"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-brand-800">
+                      <span className="font-bold text-on-surface">
                         {mascota.nombre}
                       </span>
-                      <span className="text-sm text-brand-500">
+                      <span className="text-sm text-on-surface-variant">
                         {fmtFecha(visita.fecha)} · ingreso {visita.hora_ingreso}
                       </span>
                     </div>
@@ -357,34 +360,33 @@ export default function Entrega() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-brand-800">
+        <Badge>Paso 3</Badge>
+        <h1 className="font-display text-2xl font-bold text-on-surface">
           Entrega de {actual.mascota.nombre}
-          <span className="ml-3 text-base font-normal text-brand-500">
+          <span className="ml-3 text-base font-normal text-on-surface-variant">
             {actual.cliente.nombre_apellidos} · visita del{" "}
             {fmtFecha(actual.visita.fecha)}
           </span>
         </h1>
-        <p className="text-sm text-brand-500">
+        <p className="text-sm text-on-surface-variant">
           Servicios: {(actual.visita.servicios || []).join(", ")} · Precio
           acordado: {actual.visita.precio ? `${actual.visita.precio} €` : "—"}
         </p>
       </div>
 
       {cargandoDB && (
-        <div className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-brand-800 shadow-sm animate-pulse">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-          <span className="text-sm font-semibold">
-            Cargando datos e inicializando la base de datos… Por favor, espera
-            un momento.
-          </span>
-        </div>
+        <Estado
+          tipo="cargando"
+          mensaje="Cargando datos… Por favor, espera un momento."
+        />
       )}
 
       {errorDB && (
-        <Aviso tipo="error">
-          Error al conectar con la base de datos: {errorDB}. Comprueba tu
-          conexión o recarga la página.
-        </Aviso>
+        <Estado
+          tipo="error"
+          mensaje={`Error al conectar con la base de datos: ${errorDB}. Comprueba tu conexión.`}
+          onReintentar={refetch}
+        />
       )}
 
       <Card title="Imprimir ficha">
@@ -398,7 +400,7 @@ export default function Entrega() {
             type="button"
             onClick={imprimirBorrador}
             disabled={imprimiendo}
-            className="rounded-lg border border-brand-300 px-3 py-1.5 text-sm font-semibold text-brand-600 hover:bg-brand-100 disabled:opacity-50"
+            className="min-h-11 rounded-lg border border-brand-300 px-3 py-1.5 text-sm font-semibold text-brand-600 hover:bg-brand-100 disabled:opacity-50"
           >
             Imprimir ficha
           </button>
@@ -518,8 +520,8 @@ export default function Entrega() {
               <div
                 className={`w-full rounded-xl px-4 py-3 text-center font-bold ${
                   recargo > 0
-                    ? "bg-amber-100 text-amber-800"
-                    : "bg-emerald-100 text-emerald-700"
+                    ? "bg-warning-subtle text-on-surface"
+                    : "bg-success-subtle text-success"
                 }`}
               >
                 {recargo > 0
@@ -532,18 +534,18 @@ export default function Entrega() {
 
         {/* Desglose total inline (Constitution III & SC-008) */}
         {actual && (
-          <div className="mt-5 border-t border-brand-200 pt-4">
-            <h4 className="text-xs font-bold text-brand-700 uppercase tracking-wide mb-2">
+          <div className="mt-5 border-t border-outline-variant pt-4">
+            <h3 className="text-xs font-bold text-brand-700 uppercase tracking-wide mb-2">
               Desglose contractual del importe final
-            </h4>
-            <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4 space-y-2 text-sm">
+            </h3>
+            <div className="rounded-xl border border-outline-variant bg-brand-50/50 p-4 space-y-2 text-sm tabular-nums">
               <div className="flex justify-between">
                 <span className="text-brand-700">
                   {actual.visita.interrumpida
                     ? `Base retenida (interrupción: ${actual.visita.interrupcion_motivo || "servicio interrumpido"}):`
                     : "Precio base acordado:"}
                 </span>
-                <span className="font-semibold text-brand-900">
+                <span className="font-semibold text-on-surface">
                   {desglose.base.toFixed(2)} €
                 </span>
               </div>
@@ -568,20 +570,23 @@ export default function Entrega() {
                           : `Tratamiento médico (${c.descripcion})`}
                       :
                     </span>
-                    <span className="font-semibold text-brand-800">
+                    <span className="font-semibold text-on-surface">
                       {Number(c.importe).toFixed(2)} €
                     </span>
                   </div>
                 ))}
 
               {recargo > 0 && (
-                <div className="flex justify-between text-xs text-amber-800 font-semibold">
-                  <span>+ Recargo por demora ({minutosExtra} min extra):</span>
+                <div className="flex items-center justify-between text-xs text-on-surface font-semibold">
+                  <span className="flex items-center gap-2">
+                    <Badge tipo="warning">Demora</Badge>+ Recargo por demora (
+                    {minutosExtra} min extra):
+                  </span>
                   <span>{recargo.toFixed(2)} €</span>
                 </div>
               )}
 
-              <div className="flex justify-between pt-2 border-t border-brand-200 text-base font-bold text-brand-900">
+              <div className="flex justify-between pt-2 border-t border-outline-variant text-base font-bold text-on-surface">
                 <span>TOTAL A COBRAR:</span>
                 <span>{desglose.total.toFixed(2)} €</span>
               </div>
@@ -596,7 +601,7 @@ export default function Entrega() {
             type="button"
             onClick={imprimirBorrador}
             disabled={imprimiendo}
-            className="rounded-lg border border-brand-300 px-3 py-1.5 text-sm font-semibold text-brand-600 hover:bg-brand-100 disabled:opacity-50"
+            className="min-h-11 rounded-lg border border-brand-300 px-3 py-1.5 text-sm font-semibold text-brand-600 hover:bg-brand-100 disabled:opacity-50"
           >
             Imprimir ficha
           </button>
@@ -617,45 +622,47 @@ export default function Entrega() {
           tablet de la tienda, o registrar la firma manual en papel.
         </Aviso>
         <div className="mt-4">
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-brand-300 bg-brand-50 p-4 font-semibold text-brand-800">
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-brand-300 bg-brand-50 p-4 font-semibold text-on-surface">
             <input
               type="checkbox"
               checked={confirmPapel}
               onChange={handleConfirmPapelChange}
-              className="h-6 w-6 accent-[#016581]"
+              className="h-6 w-6 accent-brand-600"
             />
             Confirmo que el tutor firmará la ficha impresa de forma manual al
             recoger a la mascota (solo para flujo en papel).
           </label>
         </div>
-        {error && (
-          <div className="mt-3">
-            <Aviso tipo="error">{error}</Aviso>
-          </div>
-        )}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <PrimaryButton
-            onClick={() => setMostrarModalFirma(true)}
-            disabled={guardando}
-          >
-            📱 Firmar en móvil o tablet (código QR)
-          </PrimaryButton>
-          <button
-            type="button"
-            onClick={guardar}
-            disabled={!puedeGuardar || guardando}
-            className="rounded-xl border border-brand-300 bg-white px-5 py-3 text-base font-bold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
-          >
-            {guardando
-              ? "Guardando…"
-              : "Registrar entrega en papel y generar PDF"}
-          </button>
-          {!confirmPapel && (
-            <span className="text-sm text-brand-500">
-              Confirma la firma en papel si usas el formato impreso.
-            </span>
+        <ActionBar>
+          {error && (
+            <div className="mt-3">
+              <Aviso tipo="error">{error}</Aviso>
+            </div>
           )}
-        </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <PrimaryButton
+              onClick={() => setMostrarModalFirma(true)}
+              disabled={guardando}
+            >
+              📱 Firmar en móvil o tablet (código QR)
+            </PrimaryButton>
+            <button
+              type="button"
+              onClick={guardar}
+              disabled={!puedeGuardar || guardando}
+              className="min-h-11 rounded-lg border border-brand-300 bg-surface-white px-5 py-3 text-base font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+            >
+              {guardando
+                ? "Guardando…"
+                : "Registrar entrega en papel y generar PDF"}
+            </button>
+            {!confirmPapel && (
+              <span className="text-sm text-on-surface-variant">
+                Confirma la firma en papel si usas el formato impreso.
+              </span>
+            )}
+          </div>
+        </ActionBar>
       </Card>
 
       <Card
@@ -680,12 +687,14 @@ export default function Entrega() {
               alt="Código QR para dejar una reseña"
               className="h-40 w-40"
             />
-            <p className="text-sm text-brand-500">
+            <p className="text-sm text-on-surface-variant">
               Escanéalo con la cámara del móvil
             </p>
           </div>
         ) : (
-          <p className="text-sm text-brand-400">Generando código QR…</p>
+          <p className="text-sm text-on-surface-variant">
+            Generando código QR…
+          </p>
         )}
       </Card>
 

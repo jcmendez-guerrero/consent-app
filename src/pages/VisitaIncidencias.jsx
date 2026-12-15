@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { useDB, iniciarServicio } from "../lib/store";
+import { useDB, useDBStatus, iniciarServicio } from "../lib/store";
 import { horaAhora } from "../lib/utils";
-import { Card, Aviso } from "../components/ui";
+import { Card, Aviso, Estado } from "../components/ui";
 import CargosVisita from "../components/CargosVisita";
 
 export default function VisitaIncidencias() {
@@ -12,6 +12,7 @@ export default function VisitaIncidencias() {
   const [iniciando, setIniciando] = useState(false);
   const [error, setError] = useState("");
 
+  const { isLoading: cargandoDB } = useDBStatus();
   const visita = db.visitas.find((v) => v.id === visitaId);
   const mascota = visita
     ? db.mascotas.find((m) => m.id === visita.mascota_id)
@@ -23,12 +24,13 @@ export default function VisitaIncidencias() {
   if (!visita) {
     return (
       <div className="space-y-4">
-        <Aviso tipo="warning">
-          Cargando datos de la visita o visita no encontrada…
-        </Aviso>
+        <Estado
+          tipo={cargandoDB ? "cargando" : "vacio"}
+          mensaje="Cargando datos de la visita o visita no encontrada…"
+        />
         <Link
           to="/"
-          className="text-sm font-bold text-brand-600 hover:underline"
+          className="inline-flex min-h-11 items-center text-sm font-bold text-brand-600 hover:underline"
         >
           ← Volver al inicio
         </Link>
@@ -62,17 +64,19 @@ export default function VisitaIncidencias() {
           <div className="flex items-center gap-2">
             <Link
               to="/"
-              className="text-sm font-semibold text-brand-500 hover:text-brand-700"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-on-surface-variant hover:text-brand-700"
             >
               ← Inicio
             </Link>
             <span className="text-brand-300">/</span>
-            <span className="text-sm text-brand-400">Incidencias y cargos</span>
+            <span className="text-sm text-on-surface-variant">
+              Incidencias y cargos
+            </span>
           </div>
-          <h1 className="text-2xl font-bold text-brand-800">
+          <h1 className="font-display text-2xl font-bold text-on-surface">
             Gestión del servicio · {mascota?.nombre || "Mascota"}
           </h1>
-          <p className="text-sm text-brand-500">
+          <p className="text-sm text-on-surface-variant">
             Tutor: {cliente?.nombre_apellidos || "—"} (
             {cliente?.telefono || "—"})
           </p>
@@ -81,7 +85,7 @@ export default function VisitaIncidencias() {
         <div className="flex items-center gap-3">
           <Link
             to={`/entrega/${visita.id}`}
-            className="rounded-xl border border-brand-300 bg-white px-4 py-2 text-sm font-bold text-brand-700 hover:bg-brand-50"
+            className="min-h-11 inline-flex items-center justify-center rounded-lg border border-brand-300 bg-surface-white px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"
           >
             Ir a Entrega →
           </Link>
@@ -94,35 +98,35 @@ export default function VisitaIncidencias() {
       <Card title="Estado del servicio en curso">
         <div className="grid gap-4 sm:grid-cols-3 text-sm">
           <div>
-            <span className="block text-xs font-semibold text-brand-500">
+            <span className="block text-xs font-semibold text-on-surface-variant">
               Servicios contratados
             </span>
-            <span className="font-bold text-brand-800">
+            <span className="font-bold text-on-surface">
               {(visita.servicios || []).join(", ") || "Dermospa"}
             </span>
           </div>
           <div>
-            <span className="block text-xs font-semibold text-brand-500">
+            <span className="block text-xs font-semibold text-on-surface-variant">
               Precio base acordado
             </span>
-            <span className="font-bold text-brand-800">{visita.precio} €</span>
+            <span className="font-bold text-on-surface">{visita.precio} €</span>
           </div>
           <div>
-            <span className="block text-xs font-semibold text-brand-500">
+            <span className="block text-xs font-semibold text-on-surface-variant">
               Hora de ingreso
             </span>
-            <span className="font-bold text-brand-800">
+            <span className="font-bold text-on-surface">
               {visita.hora_ingreso || "—"}
             </span>
           </div>
         </div>
 
-        <div className="mt-4 pt-4 border-t border-brand-100 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-4 pt-4 border-t border-outline-variant flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="text-xs font-semibold text-brand-500 block">
+            <span className="text-xs font-semibold text-on-surface-variant block">
               Hora de inicio del servicio:
             </span>
-            <span className="text-sm font-bold text-brand-800">
+            <span className="text-sm font-bold text-on-surface">
               {visita.hora_inicio_servicio
                 ? `${visita.hora_inicio_servicio} (en curso)`
                 : "Aún no registrado"}
@@ -134,7 +138,7 @@ export default function VisitaIncidencias() {
               type="button"
               onClick={handleIniciarServicio}
               disabled={iniciando}
-              className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+              className="min-h-11 rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {iniciando ? "Registrando…" : "Iniciar servicio ahora"}
             </button>

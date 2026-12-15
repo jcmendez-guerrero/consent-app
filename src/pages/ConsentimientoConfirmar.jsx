@@ -21,16 +21,16 @@ import {
   RESUMEN_IMAGENES,
   clausulasTerminos,
 } from "../lib/legal";
-import { Card, PrimaryButton, Aviso } from "../components/ui";
+import { Card, PrimaryButton, Aviso, ActionBar } from "../components/ui";
 import BloqueAceptacion from "../components/BloqueAceptacion";
 
 function Dato({ etiqueta, valor }) {
   return (
-    <div className="flex flex-wrap gap-2 border-b border-brand-100 py-2 text-sm last:border-0">
-      <span className="w-40 shrink-0 font-semibold text-brand-800">
+    <div className="flex flex-wrap gap-2 border-b border-outline-variant py-2 text-sm last:border-0">
+      <span className="w-40 shrink-0 font-semibold text-on-surface">
         {etiqueta}:
       </span>
-      <span className="text-brand-900/80">{valor || "—"}</span>
+      <span className="text-on-surface-variant">{valor || "—"}</span>
     </div>
   );
 }
@@ -285,12 +285,12 @@ export default function ConsentimientoConfirmar() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-brand-800">
+        <h1 className="font-display text-2xl font-bold text-on-surface">
           {combinado
             ? "Confirmar consentimiento e ingreso firmados en papel"
             : "Confirmar consentimiento firmado en papel"}
         </h1>
-        <p className="text-sm text-brand-500">
+        <p className="text-sm text-on-surface-variant">
           Revisa los datos y marca las decisiones que el tutor indicó en el
           documento impreso.
         </p>
@@ -300,10 +300,10 @@ export default function ConsentimientoConfirmar() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/50 p-4"
         >
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-brand-800">
+          <div className="w-full max-w-lg rounded-xl bg-surface-white p-6 shadow-xl">
+            <h2 className="font-display text-lg font-bold text-on-surface">
               Coincidencias encontradas en SiWeb360
             </h2>
             <p className="mt-1 text-sm text-brand-600">
@@ -318,12 +318,12 @@ export default function ConsentimientoConfirmar() {
                   type="button"
                   onClick={() => handleResolverSiweb(cand.id)}
                   disabled={siwebResolviendo}
-                  className="w-full rounded-xl border border-brand-200 p-3 text-left transition hover:border-brand-500 hover:bg-brand-50"
+                  className="w-full rounded-xl border border-outline-variant p-3 text-left transition hover:border-brand-500 hover:bg-brand-50"
                 >
-                  <p className="font-semibold text-brand-800">
+                  <p className="font-semibold text-on-surface">
                     {cand.nombre || "Sin nombre"}
                   </p>
-                  <p className="text-xs text-brand-500">
+                  <p className="text-xs text-on-surface-variant">
                     ID: {cand.id} · Tel: {cand.telefono || "—"} · Email:{" "}
                     {cand.email || "—"}
                   </p>
@@ -335,12 +335,12 @@ export default function ConsentimientoConfirmar() {
                 type="button"
                 onClick={() => handleResolverSiweb(null)}
                 disabled={siwebResolviendo}
-                className="rounded-xl border border-brand-300 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+                className="min-h-11 rounded-lg border border-brand-300 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"
               >
                 Crear contacto nuevo
               </button>
               {siwebResolviendo && (
-                <span className="self-center text-xs text-brand-500">
+                <span className="self-center text-xs text-on-surface-variant">
                   Sincronizando…
                 </span>
               )}
@@ -490,12 +490,12 @@ export default function ConsentimientoConfirmar() {
         </Aviso>
       ) : (
         <Card title="Confirmación">
-          <label className="flex cursor-pointer items-start gap-3 text-sm font-semibold text-brand-800">
+          <label className="flex cursor-pointer items-start gap-3 text-sm font-semibold text-on-surface">
             <input
               type="checkbox"
               checked={confirmado}
               onChange={(e) => setConfirmado(e.target.checked)}
-              className="mt-0.5 h-6 w-6 accent-[#016581]"
+              className="mt-0.5 h-6 w-6 accent-brand-600"
             />
             He verificado que las decisiones marcadas arriba coinciden con el
             formulario firmado por el tutor.
@@ -503,58 +503,61 @@ export default function ConsentimientoConfirmar() {
         </Card>
       )}
 
-      {error && <Aviso tipo="error">{error}</Aviso>}
+      <ActionBar>
+        {error && <Aviso tipo="error">{error}</Aviso>}
 
-      <div className="flex flex-wrap gap-3">
-        {!guardado && (
-          <PrimaryButton
-            onClick={confirmarYProceder}
-            disabled={
-              !todasRespondidas || !confirmado || guardando || rgpdRechazado
-            }
-          >
-            {guardando
-              ? "Guardando…"
-              : terminosRechazados
-                ? "Confirmar y registrar (rechazado)"
-                : combinado
-                  ? "Confirmar y registrar consentimiento e ingreso"
-                  : "Confirmar y proceder al ingreso"}
-          </PrimaryButton>
-        )}
-        {!guardado && (
-          <button
-            type="button"
-            onClick={() => navigate("/consentimiento", { state: draft })}
-            className="rounded-xl border border-brand-200 px-6 py-3.5 text-base font-bold text-brand-700 transition hover:bg-brand-100"
-          >
-            ← Volver y corregir datos
-          </button>
-        )}
-        {!guardado && !todasRespondidas && (
-          <span className="self-center text-sm text-brand-500">
-            Marca tu respuesta en los términos
-            {!draft.excluyeRgpd ? ", la protección de datos" : ""}
-            {combinado ? " y las condiciones de ingreso" : ""}.
-          </span>
-        )}
-        {guardado && guardado.combinadoResultado === "solo_consentimiento" && (
-          <Link
-            to="/"
-            className="rounded-xl border border-brand-200 px-6 py-3.5 text-base font-bold text-brand-700 transition hover:bg-brand-100"
-          >
-            Ir al inicio →
-          </Link>
-        )}
-        {guardado && guardado.estado !== "aceptado" && (
-          <Link
-            to="/clientes"
-            className="rounded-xl border border-brand-200 px-6 py-3.5 text-base font-bold text-brand-700 transition hover:bg-brand-100"
-          >
-            Ir a Clientes →
-          </Link>
-        )}
-      </div>
+        <div className="flex flex-wrap gap-3">
+          {!guardado && (
+            <PrimaryButton
+              onClick={confirmarYProceder}
+              disabled={
+                !todasRespondidas || !confirmado || guardando || rgpdRechazado
+              }
+            >
+              {guardando
+                ? "Guardando…"
+                : terminosRechazados
+                  ? "Confirmar y registrar (rechazado)"
+                  : combinado
+                    ? "Confirmar y registrar consentimiento e ingreso"
+                    : "Confirmar y proceder al ingreso"}
+            </PrimaryButton>
+          )}
+          {!guardado && (
+            <button
+              type="button"
+              onClick={() => navigate("/consentimiento", { state: draft })}
+              className="min-h-11 rounded-lg border border-outline-variant px-6 py-3.5 text-base font-semibold text-brand-700 transition hover:bg-brand-100"
+            >
+              ← Volver y corregir datos
+            </button>
+          )}
+          {!guardado && !todasRespondidas && (
+            <span className="self-center text-sm text-on-surface-variant">
+              Marca tu respuesta en los términos
+              {!draft.excluyeRgpd ? ", la protección de datos" : ""}
+              {combinado ? " y las condiciones de ingreso" : ""}.
+            </span>
+          )}
+          {guardado &&
+            guardado.combinadoResultado === "solo_consentimiento" && (
+              <Link
+                to="/"
+                className="min-h-11 inline-flex items-center justify-center rounded-lg border border-outline-variant px-6 py-3.5 text-base font-semibold text-brand-700 transition hover:bg-brand-100"
+              >
+                Ir al inicio →
+              </Link>
+            )}
+          {guardado && guardado.estado !== "aceptado" && (
+            <Link
+              to="/clientes"
+              className="min-h-11 inline-flex items-center justify-center rounded-lg border border-outline-variant px-6 py-3.5 text-base font-semibold text-brand-700 transition hover:bg-brand-100"
+            >
+              Ir a Clientes →
+            </Link>
+          )}
+        </div>
+      </ActionBar>
     </div>
   );
 }

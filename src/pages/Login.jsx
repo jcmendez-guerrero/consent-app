@@ -1,6 +1,7 @@
 import { Navigate, useSearchParams, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { Aviso } from "../components/ui";
+import { Aviso, Estado } from "../components/ui";
+import Icon from "../components/Icon";
 
 export default function Login() {
   const { user, loading } = useAuth();
@@ -23,7 +24,11 @@ export default function Login() {
     "/";
 
   if (loading) {
-    return <div className="p-6 text-brand-400">Cargando…</div>;
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-surface-ice">
+        <Estado tipo="cargando" mensaje="Cargando…" />
+      </main>
+    );
   }
 
   if (user) {
@@ -40,8 +45,8 @@ export default function Login() {
   const loginHref = `/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(fullRedirectUri)}`;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-brand-50 px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-brand-200 bg-white p-8 shadow-sm">
+    <main className="flex min-h-screen items-center justify-center bg-surface-ice px-4">
+      <div className="w-full max-w-sm rounded-xl bg-surface-white p-8 shadow-sm ring-1 ring-outline-variant/40">
         <div className="mb-6 flex flex-col items-center gap-2">
           <img
             src="/logo-full.jpg"
@@ -49,10 +54,10 @@ export default function Login() {
             className="h-16 rounded"
           />
           <div className="text-center">
-            <div className="text-sm font-bold text-brand-600">
+            <h1 className="font-display text-2xl font-bold text-on-surface">
               DermoSpa Veterinario
-            </div>
-            <div className="text-xs text-brand-400">
+            </h1>
+            <div className="text-sm text-on-surface-variant">
               Formularios de peluquería canina
             </div>
           </div>
@@ -66,12 +71,12 @@ export default function Login() {
 
         <a
           href={loginHref}
-          className="block w-full rounded-xl bg-brand-600 px-6 py-3.5 text-center text-base font-bold text-white shadow transition hover:bg-brand-700"
-          style={{ minHeight: "44px" }}
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 text-base font-semibold text-white shadow-sm transition hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-2"
         >
+          <Icon name="login" size={20} />
           Iniciar sesión
         </a>
       </div>
-    </div>
+    </main>
   );
 }
