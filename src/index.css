@@ -22,7 +22,7 @@
 
   /* Superficies, texto y estados (valores semánticos de Stitch, spec 010) */
   --color-surface-ice: #f2f8f9;
-  --color-surface-white: #ffffff;
+  --color-surface-white: #fff;
   --color-on-surface: #002028;
   --color-on-surface-variant: #3f484d;
   --color-outline: #6f787d;
@@ -47,6 +47,7 @@ body {
   from {
     transform: translateX(-100%);
   }
+
   to {
     transform: none;
   }

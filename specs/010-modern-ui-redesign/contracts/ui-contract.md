@@ -52,9 +52,9 @@ Existing exports keep their names and props, so every page keeps compiling; only
 | `PrimaryButton` | `children, ...props` | `bg-brand-600 hover:bg-brand-700 rounded-lg min-h-11 px-5 font-semibold` |
 | `SecondaryButton` (**new**) | `children, ...props` | `bg-surface-ice border border-outline-variant text-brand-700` |
 | `Chip` | `active, children, ...props` | Pill, `min-h-11`; active = `bg-brand-600 text-white` |
-| `Aviso` | `tipo: info|error|ok` (**adds** `warning`) | `*-subtle` background + leading icon |
+| `Aviso` | `tipo: info\|error\|ok` (**adds** `warning`) | `*-subtle` background + leading icon |
 | `Badge` (**new**) | `tipo, children` | Small status pill (`*-subtle` bg, coloured text), for lists |
-| `Estado` (**new**) | `tipo: cargando|vacio|error, mensaje, onReintentar?` | Centered icon + message; error shows a "Reintentar" button (FR-010). Used by Dashboard, Clientes, Ingreso, Entrega, VisitaIncidencias, FirmaRemota |
+| `Estado` (**new**) | `tipo: cargando\|vacio\|error, mensaje, onReintentar?` | Centered icon + message; error shows a "Reintentar" button (FR-010). Used by Dashboard, Clientes, Ingreso, Entrega, VisitaIncidencias, FirmaRemota |
 | `Icon` (**new**) | `name, className?, size?` | Inline SVG from a fixed set of Material Symbols paths; `aria-hidden` unless `label` given |
 
 ## 3. Shell (`src/App.jsx`)
