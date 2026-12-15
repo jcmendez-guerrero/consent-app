@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useDirty } from "../contexts/DirtyContext";
+import Icon from "./Icon";
 
 function doLogout() {
   window.location.href = `/.auth/logout?post_logout_redirect_uri=${encodeURIComponent("/#/login?logout=1")}`;
@@ -26,10 +27,11 @@ export default function LogoutButton() {
       <button
         type="button"
         onClick={handleClick}
-        className="rounded-full px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-100"
-        style={{ minHeight: "44px", minWidth: "44px" }}
+        aria-label="Cerrar sesión"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand-700 transition hover:bg-surface-ice focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
       >
-        Cerrar sesión
+        <Icon name="logout" size={20} />
+        <span className="hidden sm:inline">Cerrar sesión</span>
       </button>
 
       {showConfirm && (
@@ -49,20 +51,20 @@ function ConfirmLogoutDialog({ onConfirm, onCancel }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 px-4"
       onKeyDown={handleKeyDown}
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-logout-heading"
     >
-      <div className="w-full max-w-sm rounded-2xl border border-brand-200 bg-white p-6 shadow-lg">
+      <div className="w-full max-w-sm rounded-xl bg-surface-white p-6 shadow-xl">
         <h2
           id="confirm-logout-heading"
-          className="mb-2 text-lg font-bold text-brand-800"
+          className="mb-2 font-display text-xl font-semibold text-on-surface"
         >
           ¿Cerrar sesión?
         </h2>
-        <p className="mb-5 text-sm text-brand-700">
+        <p className="mb-5 text-sm text-on-surface-variant">
           Tienes cambios sin guardar. Si cierras sesión, se perderán.
         </p>
         <div className="flex flex-wrap gap-3">
@@ -70,16 +72,14 @@ function ConfirmLogoutDialog({ onConfirm, onCancel }) {
             type="button"
             onClick={onCancel}
             autoFocus
-            className="flex-1 rounded-xl border border-brand-300 bg-white px-4 py-3 text-sm font-bold text-brand-700 transition hover:bg-brand-100"
-            style={{ minHeight: "44px" }}
+            className="min-h-11 flex-1 rounded-lg border border-outline-variant bg-surface-white px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-surface-ice"
           >
             Cancelar
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="flex-1 rounded-xl border border-red-600 bg-red-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-red-700"
-            style={{ minHeight: "44px" }}
+            className="min-h-11 flex-1 rounded-lg bg-danger px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90"
           >
             Cerrar sesión de todas formas
           </button>

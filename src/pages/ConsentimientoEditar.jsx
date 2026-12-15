@@ -22,6 +22,7 @@ import {
   PrimaryButton,
   Chip,
   Aviso,
+  ActionBar,
 } from "../components/ui";
 
 export default function ConsentimientoEditar() {
@@ -135,10 +136,10 @@ export default function ConsentimientoEditar() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-brand-800">
+        <h1 className="font-display text-2xl font-bold text-on-surface">
           Modificar consentimiento
         </h1>
-        <p className="text-sm text-brand-500">
+        <p className="text-sm text-on-surface-variant">
           {cliente.nombre_apellidos} · {mascota.nombre} · firmado el{" "}
           {fmtFecha(consentimiento.fecha)}
         </p>
@@ -221,28 +222,30 @@ export default function ConsentimientoEditar() {
         </div>
       </Card>
 
-      {error && <Aviso tipo="error">{error}</Aviso>}
+      <ActionBar>
+        {error && <Aviso tipo="error">{error}</Aviso>}
 
-      <div className="flex flex-wrap gap-3">
-        <PrimaryButton
-          onClick={guardar}
-          disabled={!todasRespondidas || guardando}
-        >
-          {guardando ? "Guardando…" : "Guardar cambios y regenerar PDF"}
-        </PrimaryButton>
-        <button
-          type="button"
-          onClick={() => navigate("/clientes")}
-          className="rounded-xl border border-brand-200 px-6 py-3.5 text-base font-bold text-brand-700 transition hover:bg-brand-100"
-        >
-          Cancelar
-        </button>
-        {!todasRespondidas && (
-          <span className="self-center text-sm text-brand-500">
-            Responde todas las cláusulas para continuar.
-          </span>
-        )}
-      </div>
+        <div className="flex flex-wrap gap-3">
+          <PrimaryButton
+            onClick={guardar}
+            disabled={!todasRespondidas || guardando}
+          >
+            {guardando ? "Guardando…" : "Guardar cambios y regenerar PDF"}
+          </PrimaryButton>
+          <button
+            type="button"
+            onClick={() => navigate("/clientes")}
+            className="min-h-11 rounded-lg border border-outline-variant px-6 py-3.5 text-base font-semibold text-brand-700 transition hover:bg-brand-100"
+          >
+            Cancelar
+          </button>
+          {!todasRespondidas && (
+            <span className="self-center text-sm text-on-surface-variant">
+              Responde todas las cláusulas para continuar.
+            </span>
+          )}
+        </div>
+      </ActionBar>
     </div>
   );
 }

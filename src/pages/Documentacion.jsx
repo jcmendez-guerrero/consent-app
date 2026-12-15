@@ -4,7 +4,8 @@ import {
   pdfBlankIngreso,
   pdfBlankEntrega,
 } from "../lib/pdf";
-import { Card, PrimaryButton } from "../components/ui";
+import { Card, SecondaryButton } from "../components/ui";
+import Icon from "../components/Icon";
 
 // Cada flujo se documenta como una lista numerada de pasos. Las capturas de
 // pantalla, cuando se tomen, se colocan en `public/docs/` y se referencian aquí
@@ -130,10 +131,10 @@ export default function Documentacion() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-brand-700">
+        <h1 className="font-display text-2xl font-bold text-on-surface">
           Documentación y plantillas en blanco
         </h1>
-        <p className="text-sm text-brand-400">
+        <p className="text-sm text-on-surface-variant">
           Guía de uso, resolución de problemas y plantillas imprimibles para
           trabajar sin conexión.
         </p>
@@ -143,8 +144,10 @@ export default function Documentacion() {
         <div className="space-y-5">
           {FLUJOS.map((f) => (
             <div key={f.titulo}>
-              <h3 className="mb-2 font-bold text-brand-600">{f.titulo}</h3>
-              <ol className="list-decimal space-y-1 pl-5 text-sm text-brand-900/80">
+              <h3 className="font-display mb-2 font-bold text-brand-600">
+                {f.titulo}
+              </h3>
+              <ol className="list-decimal space-y-1 pl-5 text-sm text-on-surface-variant">
                 {f.pasos.map((p, i) => (
                   <li key={i}>{p}</li>
                 ))}
@@ -159,7 +162,7 @@ export default function Documentacion() {
           {PROBLEMAS.map(([problema, solucion]) => (
             <div key={problema}>
               <dt className="font-semibold text-brand-700">{problema}</dt>
-              <dd className="text-sm text-brand-900/80">{solucion}</dd>
+              <dd className="text-sm text-on-surface-variant">{solucion}</dd>
             </div>
           ))}
         </dl>
@@ -170,7 +173,7 @@ export default function Documentacion() {
           {FAQ.map(([pregunta, respuesta]) => (
             <div key={pregunta}>
               <dt className="font-semibold text-brand-700">{pregunta}</dt>
-              <dd className="text-sm text-brand-900/80">{respuesta}</dd>
+              <dd className="text-sm text-on-surface-variant">{respuesta}</dd>
             </div>
           ))}
         </dl>
@@ -180,44 +183,47 @@ export default function Documentacion() {
         title="Plantillas en blanco"
         subtitle="Imprima estos documentos para rellenarlos a mano cuando no haya conexión."
       >
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <PrimaryButton
-              onClick={() => generar(pdfBlankConsentimiento)}
-              disabled={generandoPlantilla}
+        <ul className="divide-y divide-outline-variant">
+          {[
+            [
+              pdfBlankConsentimiento,
+              "Formulario de consentimiento",
+              "Para usar cuando no hay conexión y se necesita firmar el consentimiento a mano.",
+            ],
+            [
+              pdfBlankIngreso,
+              "Ficha de ingreso",
+              "Para registrar a mano el ingreso de la mascota y las condiciones del servicio.",
+            ],
+            [
+              pdfBlankEntrega,
+              "Ficha de entrega",
+              "Para registrar a mano la entrega de la mascota, los cuidados y el recargo por demora.",
+            ],
+          ].map(([pdf, titulo, uso]) => (
+            <li
+              key={titulo}
+              className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
             >
-              Imprimir formulario de consentimiento en blanco
-            </PrimaryButton>
-            <p className="text-sm text-brand-400">
-              Para usar cuando no hay conexión y se necesita firmar el
-              consentimiento a mano.
-            </p>
-          </div>
-          <div className="space-y-1">
-            <PrimaryButton
-              onClick={() => generar(pdfBlankIngreso)}
-              disabled={generandoPlantilla}
-            >
-              Imprimir ficha de ingreso en blanco
-            </PrimaryButton>
-            <p className="text-sm text-brand-400">
-              Para registrar a mano el ingreso de la mascota y las condiciones
-              del servicio.
-            </p>
-          </div>
-          <div className="space-y-1">
-            <PrimaryButton
-              onClick={() => generar(pdfBlankEntrega)}
-              disabled={generandoPlantilla}
-            >
-              Imprimir ficha de entrega en blanco
-            </PrimaryButton>
-            <p className="text-sm text-brand-400">
-              Para registrar a mano la entrega de la mascota, los cuidados y el
-              recargo por demora.
-            </p>
-          </div>
-        </div>
+              <Icon
+                name="description"
+                size={28}
+                className="shrink-0 text-brand-600"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-on-surface">{titulo}</p>
+                <p className="text-sm text-on-surface-variant">{uso}</p>
+              </div>
+              <SecondaryButton
+                onClick={() => generar(pdf)}
+                disabled={generandoPlantilla}
+              >
+                <Icon name="download" size={20} />
+                Imprimir en blanco
+              </SecondaryButton>
+            </li>
+          ))}
+        </ul>
       </Card>
     </div>
   );

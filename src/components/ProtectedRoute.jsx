@@ -6,7 +6,7 @@ export default function ProtectedRoute({ children }) {
   const location = useLocation();
 
   if (loading) {
-    return <div className="p-6 text-brand-400">Cargando…</div>;
+    return <div className="p-6 text-on-surface-variant">Cargando…</div>;
   }
 
   if (!user) {

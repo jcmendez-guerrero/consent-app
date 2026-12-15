@@ -94,7 +94,7 @@ export default function PetSchematic({
   }
 
   return (
-    <div className="rounded-2xl border border-brand-200 bg-white p-4">
+    <div className="rounded-xl border border-outline-variant bg-surface-white p-4">
       <div
         className="mb-3 flex gap-2"
         role="tablist"
@@ -118,7 +118,7 @@ export default function PetSchematic({
           >
             {v.label}
             {countVista(v.id) > 0 && (
-              <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white/90 px-1 text-xs font-bold text-brand-700">
+              <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-white/90 px-1 text-xs font-bold text-brand-700">
                 {countVista(v.id)}
               </span>
             )}
@@ -130,9 +130,17 @@ export default function PetSchematic({
         id={`${svgIdPrefix}-${vista}`}
         viewBox={view.viewBox}
         className="w-full touch-manipulation select-none"
-        style={{ maxHeight: 380, background: "#f2f8f9", borderRadius: 12 }}
+        style={{
+          maxHeight: 380,
+          background: "var(--color-surface-ice)",
+          borderRadius: 12,
+        }}
       >
-        <g fill="#b7d9df" stroke="#60abb8" strokeWidth="1.5">
+        <g
+          fill="var(--color-brand-200)"
+          stroke="var(--color-brand-300)"
+          strokeWidth="1.5"
+        >
           {view.silueta.map((s, i) => (
             <Shape key={i} def={s} />
           ))}
@@ -155,16 +163,16 @@ export default function PetSchematic({
                   h
                     ? colorSeveridad(h.severidad)
                     : ref
-                      ? "#94a3b8"
+                      ? "var(--color-outline)"
                       : "transparent"
                 }
                 fillOpacity={h ? 0.65 : ref ? 0.45 : 0}
                 stroke={
                   enEdicion
-                    ? "#016581"
+                    ? "var(--color-brand-600)"
                     : h
                       ? colorSeveridad(h.severidad)
-                      : "#2f8198"
+                      : "var(--color-brand-500)"
                 }
                 strokeWidth={enEdicion ? 3 : h ? 2 : 1}
                 strokeDasharray={h || ref ? "none" : "4 3"}
@@ -181,7 +189,7 @@ export default function PetSchematic({
                   }
                   r="5"
                   fill={colorSeveridad(h.severidad)}
-                  stroke="#fff"
+                  stroke="var(--color-surface-white)"
                   strokeWidth="1.5"
                   pointerEvents="none"
                 />
@@ -203,7 +211,7 @@ export default function PetSchematic({
         ))}
         {referencia.length > 0 && (
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-slate-400/60" />
+            <span className="h-3 w-3 rounded-full bg-outline/60" />
             Hallazgo del ingreso (referencia)
           </span>
         )}
@@ -217,17 +225,17 @@ export default function PetSchematic({
       {editor && (
         <div className="mt-3 rounded-xl border-2 border-brand-300 bg-brand-50 p-4">
           <div className="mb-2 flex items-center justify-between">
-            <h4 className="font-semibold text-brand-800">
+            <h3 className="font-semibold text-on-surface">
               {getLabel(vista, editor.zona_id)}{" "}
-              <span className="text-sm font-normal text-brand-500">
+              <span className="text-sm font-normal text-on-surface-variant">
                 ({VISTAS_WEB.find((v) => v.id === vista)?.label ?? vista})
               </span>
-            </h4>
+            </h3>
             {editor.existente && (
               <button
                 type="button"
                 onClick={eliminar}
-                className="text-sm font-semibold text-red-600 hover:underline"
+                className="text-sm font-semibold text-danger hover:underline"
               >
                 Eliminar hallazgo
               </button>
@@ -241,7 +249,7 @@ export default function PetSchematic({
             }
             placeholder="Describe el hallazgo: nudos, herida, parásitos, bulto, irritación…"
             rows={2}
-            className="w-full rounded-lg border border-brand-200 bg-white p-3 text-sm focus:border-brand-500 focus:outline-none"
+            className="w-full rounded-lg border border-outline-variant bg-surface-white p-3 text-sm focus:border-brand-500 focus:outline-none"
           />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {SEVERIDADES.map((s) => (
@@ -252,7 +260,7 @@ export default function PetSchematic({
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                   editor.severidad === s.id
                     ? "text-white shadow"
-                    : "bg-white text-brand-800 border border-brand-200"
+                    : "bg-surface-white text-on-surface border border-outline-variant"
                 }`}
                 style={editor.severidad === s.id ? { background: s.color } : {}}
               >
@@ -263,7 +271,7 @@ export default function PetSchematic({
               <button
                 type="button"
                 onClick={() => setEditor(null)}
-                className="rounded-lg px-4 py-2 text-sm font-semibold text-brand-600 hover:bg-brand-100"
+                className="min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-brand-600 hover:bg-brand-100"
               >
                 Cancelar
               </button>
@@ -271,7 +279,7 @@ export default function PetSchematic({
                 type="button"
                 onClick={guardar}
                 disabled={!editor.descripcion.trim()}
-                className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40"
+                className="min-h-11 rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40"
               >
                 Guardar hallazgo
               </button>
@@ -293,7 +301,7 @@ export default function PetSchematic({
               />
               <span>
                 <strong>{getLabel(h.vista, h.zona_id)}</strong>{" "}
-                <span className="text-brand-500">
+                <span className="text-on-surface-variant">
                   ({VISTAS_WEB.find((v) => v.id === h.vista)?.label ?? h.vista})
                 </span>
                 : {h.descripcion}

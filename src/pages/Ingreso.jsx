@@ -14,6 +14,7 @@ import {
   consumirSesionFirma,
   cancelarSesionFirma,
   registrarCombinado,
+  refetch,
 } from "../lib/store";
 import {
   SERVICIOS,
@@ -37,7 +38,11 @@ import {
   Chip,
   Aviso,
   inputCls,
+  Estado,
+  Badge,
+  ActionBar,
 } from "../components/ui";
+import Icon from "../components/Icon";
 import MascotaPicker from "../components/MascotaPicker";
 import PetSchematic from "../components/PetSchematic";
 import BloqueAceptacion from "../components/BloqueAceptacion";
@@ -791,10 +796,11 @@ export default function Ingreso() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-brand-800">
+        <Badge>Paso 2</Badge>
+        <h1 className="font-display text-2xl font-bold text-on-surface">
           Ficha de ingreso de la mascota
         </h1>
-        <p className="text-sm text-brand-500">
+        <p className="text-sm text-on-surface-variant">
           {pendiente
             ? "Consentimiento pendiente: se firmará junto con el ingreso, con una sola firma."
             : "Documento por visita. Requiere consentimiento informado previo en vigor."}
@@ -802,26 +808,24 @@ export default function Ingreso() {
       </div>
 
       {cargandoDB && (
-        <div className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-brand-800 shadow-sm animate-pulse">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-          <span className="text-sm font-semibold">
-            Cargando datos e inicializando la base de datos… Por favor, espera
-            un momento.
-          </span>
-        </div>
+        <Estado
+          tipo="cargando"
+          mensaje="Cargando datos… Por favor, espera un momento."
+        />
       )}
 
       {errorDB && (
-        <Aviso tipo="error">
-          Error al conectar con la base de datos: {errorDB}. Comprueba tu
-          conexión o recarga la página.
-        </Aviso>
+        <Estado
+          tipo="error"
+          mensaje={`Error al conectar con la base de datos: ${errorDB}. Comprueba tu conexión.`}
+          onReintentar={refetch}
+        />
       )}
 
       <Card title="Mascota">
         {pendiente ? (
           <div className="space-y-3">
-            <p className="text-sm text-brand-800">
+            <p className="text-sm text-on-surface">
               <strong>{pendiente.mascota.nombre}</strong> ·{" "}
               {pendiente.mascota.especie} — tutor:{" "}
               <strong>{pendiente.cliente.nombre_apellidos}</strong>
@@ -835,7 +839,7 @@ export default function Ingreso() {
               type="button"
               onClick={volverACorregirDatos}
               disabled={mostrarModalFirma || guardando}
-              className="text-sm font-bold text-brand-600 hover:underline disabled:opacity-50"
+              className="inline-flex min-h-11 items-center text-sm font-bold text-brand-600 hover:underline disabled:opacity-50"
             >
               ← Corregir datos del tutor o de la mascota
             </button>
@@ -857,7 +861,7 @@ export default function Ingreso() {
             <div className="mt-3">
               <Link
                 to={`/consentimiento?cliente=${clienteActual?.id || ""}&mascota=${sel.mascota.id}`}
-                className="inline-block rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white shadow hover:bg-brand-700"
+                className="min-h-11 inline-block rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-brand-700"
               >
                 Firmar consentimiento ahora →
               </Link>
@@ -904,7 +908,7 @@ export default function Ingreso() {
                   ? "/clientes"
                   : "/"
               }
-              className="inline-block rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white shadow hover:bg-brand-700"
+              className="min-h-11 inline-block rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-brand-700"
             >
               Continuar →
             </Link>
@@ -980,8 +984,8 @@ export default function Ingreso() {
               </Field>
             </div>
 
-            <div className="mt-4 rounded-xl border border-brand-200 bg-brand-50/50 p-4">
-              <label className="flex cursor-pointer items-start gap-3 text-sm font-semibold text-brand-800">
+            <div className="mt-4 rounded-xl border border-outline-variant bg-brand-50/50 p-4">
+              <label className="flex cursor-pointer items-start gap-3 text-sm font-semibold text-on-surface">
                 <input
                   type="checkbox"
                   checked={comportamientoDeclarado}
@@ -989,7 +993,7 @@ export default function Ingreso() {
                     setDirty(true);
                     setComportamientoDeclarado(e.target.checked);
                   }}
-                  className="mt-0.5 h-6 w-6 rounded accent-[#016581]"
+                  className="mt-0.5 h-6 w-6 rounded accent-brand-600"
                 />
                 <span>
                   El tutor ha informado de comportamiento difícil o de una
@@ -998,11 +1002,11 @@ export default function Ingreso() {
               </label>
             </div>
 
-            <div className="mt-5 border-t border-brand-200 pt-4">
-              <h4 className="text-sm font-bold text-brand-800">
+            <div className="mt-5 border-t border-outline-variant pt-4">
+              <h3 className="text-sm font-bold text-on-surface">
                 Tratamientos médicos acordados (previos)
-              </h4>
-              <p className="mt-0.5 text-xs text-brand-500">
+              </h3>
+              <p className="mt-0.5 text-xs text-on-surface-variant">
                 Tratamientos especiales pactados al ingreso. Se sumarán al total
                 y quedarán autorizados con la firma de esta ficha.
               </p>
@@ -1012,16 +1016,16 @@ export default function Ingreso() {
                   {tratamientosPrevios.map((t, idx) => (
                     <div
                       key={idx}
-                      className="flex items-center justify-between rounded-lg border border-brand-200 bg-white p-3 text-sm"
+                      className="flex items-center justify-between rounded-lg border border-outline-variant bg-surface-white p-3 text-sm"
                     >
                       <div>
-                        <span className="font-bold text-brand-800">
+                        <span className="font-bold text-on-surface">
                           {t.descripcion}
                         </span>{" "}
                         <span className="text-brand-600 font-semibold">
                           — {t.importe} €
                         </span>
-                        <div className="text-xs text-brand-500">
+                        <div className="text-xs text-on-surface-variant">
                           Origen: {t.origen}
                           {t.receta_referencia
                             ? ` · Receta: ${t.receta_referencia}`
@@ -1031,7 +1035,7 @@ export default function Ingreso() {
                       <button
                         type="button"
                         onClick={() => eliminarTratamiento(idx)}
-                        className="text-xs font-bold text-red-600 hover:text-red-800 p-2"
+                        className="text-xs font-bold text-danger hover:text-danger p-2"
                       >
                         Eliminar
                       </button>
@@ -1040,7 +1044,7 @@ export default function Ingreso() {
                 </div>
               )}
 
-              <div className="mt-3 rounded-xl border border-brand-200 bg-white p-3">
+              <div className="mt-3 rounded-xl border border-outline-variant bg-surface-white p-3">
                 <p className="mb-2 text-xs font-bold text-brand-700">
                   Añadir tratamiento médico:
                 </p>
@@ -1089,14 +1093,14 @@ export default function Ingreso() {
                   <button
                     type="button"
                     onClick={agregarTratamiento}
-                    className="rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700 hover:bg-brand-100"
+                    className="min-h-11 rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"
                   >
                     + Añadir tratamiento
                   </button>
                 </div>
               </div>
 
-              <div className="mt-4 flex justify-end text-sm font-bold text-brand-800">
+              <div className="mt-4 flex justify-end text-sm font-bold text-on-surface">
                 <span>
                   Total presupuestado: {totalPresupuestado.toFixed(2)} €
                 </span>
@@ -1134,7 +1138,7 @@ export default function Ingreso() {
                   type="button"
                   onClick={imprimirBorrador}
                   disabled={imprimiendo}
-                  className="rounded-lg border border-brand-300 px-3 py-1.5 text-sm font-semibold text-brand-600 hover:bg-brand-100 disabled:opacity-50"
+                  className="min-h-11 rounded-lg border border-brand-300 px-3 py-1.5 text-sm font-semibold text-brand-600 hover:bg-brand-100 disabled:opacity-50"
                 >
                   Imprimir ficha
                 </button>
@@ -1168,56 +1172,68 @@ export default function Ingreso() {
                   readOnly={true}
                 />
 
-                {error && (
-                  <div className="mt-3">
-                    <Aviso tipo="error">{error}</Aviso>
-                  </div>
-                )}
-                {errorImpresion && (
-                  <div className="mt-3">
-                    <Aviso tipo="error">{errorImpresion}</Aviso>
-                  </div>
-                )}
+                <ActionBar>
+                  {error && (
+                    <div className="mt-3">
+                      <Aviso tipo="error">{error}</Aviso>
+                    </div>
+                  )}
+                  {errorImpresion && (
+                    <div className="mt-3">
+                      <Aviso tipo="error">{errorImpresion}</Aviso>
+                    </div>
+                  )}
 
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  {reintento ? (
-                    <PrimaryButton
-                      onClick={() =>
-                        enviarCombinado(reintento.resultado, reintento.sesionId)
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    {reintento ? (
+                      <PrimaryButton
+                        onClick={() =>
+                          enviarCombinado(
+                            reintento.resultado,
+                            reintento.sesionId,
+                          )
+                        }
+                        disabled={guardando}
+                      >
+                        {guardando ? "Guardando…" : "Reintentar guardado"}
+                      </PrimaryButton>
+                    ) : (
+                      <PrimaryButton
+                        onClick={abrirFirmaCombinada}
+                        disabled={!puedeFirmarDigital}
+                      >
+                        📱 Firmar consentimiento e ingreso (una firma)
+                      </PrimaryButton>
+                    )}
+                    <button
+                      type="button"
+                      onClick={imprimirCombinado}
+                      disabled={
+                        !puedeFirmarDigital || imprimiendo || !!reintento
                       }
-                      disabled={guardando}
+                      className="min-h-11 rounded-lg border border-brand-300 bg-surface-white px-5 py-3 text-base font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
                     >
-                      {guardando ? "Guardando…" : "Reintentar guardado"}
-                    </PrimaryButton>
-                  ) : (
-                    <PrimaryButton
-                      onClick={abrirFirmaCombinada}
-                      disabled={!puedeFirmarDigital}
-                    >
-                      📱 Firmar consentimiento e ingreso (una firma)
-                    </PrimaryButton>
-                  )}
-                  <button
-                    type="button"
-                    onClick={imprimirCombinado}
-                    disabled={!puedeFirmarDigital || imprimiendo || !!reintento}
-                    className="rounded-xl border border-brand-300 bg-white px-5 py-3 text-base font-bold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
-                  >
-                    {imprimiendo
-                      ? "Generando…"
-                      : "Imprimir documento combinado (papel)"}
-                  </button>
-                  {servicios.length === 0 && (
-                    <span className="text-sm text-brand-500">
-                      Selecciona al menos un servicio.
-                    </span>
-                  )}
-                  {!duracionOk && (
-                    <span className="text-sm text-brand-500">
-                      Indica una duración estimada válida (&gt; 0).
-                    </span>
-                  )}
-                </div>
+                      {imprimiendo
+                        ? "Generando…"
+                        : "Imprimir documento combinado (papel)"}
+                    </button>
+                    {servicios.length === 0 && (
+                      <span className="inline-flex items-center gap-1 text-sm font-semibold text-on-surface">
+                        <Icon
+                          name="warning"
+                          size={18}
+                          className="text-warning"
+                        />
+                        Selecciona al menos un servicio.
+                      </span>
+                    )}
+                    {!duracionOk && (
+                      <span className="text-sm text-on-surface-variant">
+                        Indica una duración estimada válida (&gt; 0).
+                      </span>
+                    )}
+                  </div>
+                </ActionBar>
               </>
             ) : (
               <>
@@ -1232,68 +1248,75 @@ export default function Ingreso() {
                 </div>
 
                 <div className="mt-4">
-                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-brand-300 bg-brand-50 p-4 font-semibold text-brand-800">
+                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-brand-300 bg-brand-50 p-4 font-semibold text-on-surface">
                     <input
                       type="checkbox"
                       checked={confirmPapel}
                       onChange={handleConfirmPapelChange}
-                      className="h-6 w-6 accent-[#016581]"
+                      className="h-6 w-6 accent-brand-600"
                     />
                     Confirmo que el tutor y un representante de Mundo Mascotix
                     firmarán la ficha impresa de forma manual.
                   </label>
                 </div>
 
-                {error && (
-                  <div className="mt-3">
-                    <Aviso tipo="error">{error}</Aviso>
-                  </div>
-                )}
+                <ActionBar>
+                  {error && (
+                    <div className="mt-3">
+                      <Aviso tipo="error">{error}</Aviso>
+                    </div>
+                  )}
 
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <PrimaryButton
-                    onClick={() => setMostrarModalFirma(true)}
-                    disabled={!puedeFirmarDigital}
-                  >
-                    📱 Firmar en móvil o tablet (código QR)
-                  </PrimaryButton>
-                  <button
-                    type="button"
-                    onClick={guardar}
-                    disabled={!puedeGuardar || guardando}
-                    className="rounded-xl border border-brand-300 bg-white px-5 py-3 text-base font-bold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
-                  >
-                    {guardando
-                      ? "Guardando…"
-                      : "Registrar ingreso en papel y generar PDF"}
-                  </button>
-                  {servicios.length === 0 && (
-                    <span className="text-sm text-brand-500">
-                      Selecciona al menos un servicio.
-                    </span>
-                  )}
-                  {!duracionOk && (
-                    <span className="text-sm text-brand-500">
-                      Indica una duración estimada válida (&gt; 0).
-                    </span>
-                  )}
-                  {servicios.length > 0 &&
-                    duracionOk &&
-                    !respuestaCondiciones && (
-                      <span className="text-sm text-brand-500">
-                        Indica si el tutor acepta las condiciones (solo para
-                        flujo en papel).
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <PrimaryButton
+                      onClick={() => setMostrarModalFirma(true)}
+                      disabled={!puedeFirmarDigital}
+                    >
+                      📱 Firmar en móvil o tablet (código QR)
+                    </PrimaryButton>
+                    <button
+                      type="button"
+                      onClick={guardar}
+                      disabled={!puedeGuardar || guardando}
+                      className="min-h-11 rounded-lg border border-brand-300 bg-surface-white px-5 py-3 text-base font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+                    >
+                      {guardando
+                        ? "Guardando…"
+                        : "Registrar ingreso en papel y generar PDF"}
+                    </button>
+                    {servicios.length === 0 && (
+                      <span className="inline-flex items-center gap-1 text-sm font-semibold text-on-surface">
+                        <Icon
+                          name="warning"
+                          size={18}
+                          className="text-warning"
+                        />
+                        Selecciona al menos un servicio.
                       </span>
                     )}
-                  {servicios.length > 0 &&
-                    duracionOk &&
-                    !!respuestaCondiciones &&
-                    !confirmPapel && (
-                      <span className="text-sm text-brand-500">
-                        Confirma la firma en papel si usas el formato físico.
+                    {!duracionOk && (
+                      <span className="text-sm text-on-surface-variant">
+                        Indica una duración estimada válida (&gt; 0).
                       </span>
                     )}
-                </div>
+                    {servicios.length > 0 &&
+                      duracionOk &&
+                      !respuestaCondiciones && (
+                        <span className="text-sm text-on-surface-variant">
+                          Indica si el tutor acepta las condiciones (solo para
+                          flujo en papel).
+                        </span>
+                      )}
+                    {servicios.length > 0 &&
+                      duracionOk &&
+                      !!respuestaCondiciones &&
+                      !confirmPapel && (
+                        <span className="text-sm text-on-surface-variant">
+                          Confirma la firma en papel si usas el formato físico.
+                        </span>
+                      )}
+                  </div>
+                </ActionBar>
               </>
             )}
           </Card>
