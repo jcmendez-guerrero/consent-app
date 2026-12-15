@@ -450,7 +450,7 @@ az containerapp create --resource-group $RG --name $APP --environment $ENV \
   --secrets "siweb360-api-key=keyvaultref:$SIWEB_URI,identityref:$APP_ID_RES" \
   --env-vars PG_HOST=$PGHOST PG_DATABASE=$PGDB PG_USER=$APP_ID \
     AZURE_CLIENT_ID=$APP_ID_CLIENT MANAGED_IDENTITY_CLIENT_ID=$APP_ID_CLIENT BLOB_ACCOUNT_NAME=$SA \
-    BLOB_CONTAINER_NAME=${BLOB_CONTAINER:-consentimientos} SIWEB360_API_KEY=secretref:siweb360-api-key
+    BLOB_CONTAINER_NAME=${BLOB_CONTAINER:-consentimientos} SIWEB360_API_KEY=secretref:siweb360-api-key # gitleaks:allow (nombre del secreto, no su valor)
 
 APP_FQDN=$(az containerapp show -g $RG -n $APP --query properties.configuration.ingress.fqdn -o tsv)
 ```

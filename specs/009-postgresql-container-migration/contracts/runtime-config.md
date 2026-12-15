@@ -23,8 +23,8 @@
 | `REPORT_DIR` | n/a | absent | `/tmp/migration-reports` | The image's working directory is not writable |
 | `WEBSITE_NODE_DEFAULT_VERSION`, `SCM_DO_BUILD_DURING_DEPLOYMENT` | App Service | absent | absent | Not used by containers |
 
-No setting may contain a database password in production (FR-008). Secrets other than database credentials (the
-authentication client secret, `SIWEB360_API_KEY`) are Container Apps secrets referenced by the variables, never plain
+No setting may contain a database password in production (FR-008). Secrets other than database credentials (`SIWEB360_API_KEY`
+and the authentication client secret) are Container Apps secrets referenced by the variables, never plain
 values.
 
 ## New Azure resources (in `azu-rg-app-consent-np-01`, region Spain Central; the subnets in the VNet's group `azu-rg-vnet-np-01`)
