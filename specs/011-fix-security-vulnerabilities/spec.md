@@ -12,7 +12,12 @@
 
 ### User Story 1 - Close all critical and high-severity alerts (Priority: P1)
 
-The maintainer opens the repository's security dashboard and finds 1 critical and 8 high-severity open Dependabot alerts. They cover the browser side (an HTML-sanitizer bypass used when generating PDFs, and routing issues: prototype pollution, regular-expression denial of service), the legacy SQL Server driver (an infinite loop triggered by a crafted server packet), which only the finished SQL Server → PostgreSQL migration tool still uses, and development tooling (command and argument injection when spawning processes on Windows, and slow glob matching). After this feature none of them remain open, and the clinic's consent intake, PDF generation and CRM sync behave exactly as before.
+The maintainer opens the repository's security dashboard and finds 1 critical and 8 high-severity open Dependabot
+alerts. They cover the browser side (an HTML-sanitizer bypass used when generating PDFs, and routing issues: prototype
+pollution, regular-expression denial of service), the legacy SQL Server driver (an infinite loop triggered by a crafted
+server packet), which only the finished SQL Server → PostgreSQL migration tool still uses, and development tooling
+(command and argument injection when spawning processes on Windows, and slow glob matching). After this feature none of
+them remain open, and the clinic's consent intake, PDF generation and CRM sync behave exactly as before.
 
 **Why this priority**: Critical and high findings are the minimum bar for a safe deployment. The sanitizer and router packages ship to every staff browser, and the critical command-injection alert affects every developer machine that runs the tooling.
 
@@ -44,7 +49,11 @@ The maintainer clears the remaining 6 medium and 1 low Dependabot alerts: furthe
 
 ### User Story 3 - Check every other vulnerability source and prove no regression (Priority: P3)
 
-Beyond Dependabot, the maintainer wants confidence that nothing else is open: the local dependency audit, code-scanning, secret-scanning, and a review of the server's own trust boundaries (authentication, session ownership, uploads, rate limiting, input validation, secrets handling). Anything critical or high found there is fixed in this feature; anything lower is recorded for follow-up. They also need evidence that the upgrades broke nothing in the legal and data-integrity flows.
+Beyond Dependabot, the maintainer wants confidence that nothing else is open: the local dependency audit, code-scanning,
+secret-scanning, and a review of the server's own trust boundaries (authentication, session ownership, uploads, rate
+limiting, input validation, secrets handling). Anything critical or high found there is fixed in this feature; anything
+lower is recorded for follow-up. They also need evidence that the upgrades broke nothing in the legal and data-integrity
+flows.
 
 **Why this priority**: The constitution treats a broken consent flow as a legal failure, not a UX defect. The extra sources are checked so "all vulnerabilities" means all of them, not only what Dependabot reports, but fixing the known alerts comes first.
 
@@ -82,7 +91,11 @@ Beyond Dependabot, the maintainer wants confidence that nothing else is open: th
 - **FR-009**: The repository's automated checks (build, lint and security workflows) MUST pass with the fixed dependency set.
 - **FR-010**: Any alert that cannot be fixed MUST be dismissed only with a written reason (such as "not reachable" or "development only") and listed in the PR description. The default is to fix, not dismiss.
 - **FR-011**: The change MUST be limited to dependency resolution, the fixes required by FR-006, and any minimal code adaptation an upgrade forces. It MUST NOT alter `src/lib/legal.js`, so `LEGAL_VERSION` stays unchanged.
-- **FR-012**: The legacy SQL Server driver (`mssql`, and with it `tedious`) MUST be removed from the dependency set, together with the finished SQL Server → PostgreSQL migration tool (the copy script, its comparison helper and that helper's unit test). The deployment guide MUST no longer tell anyone to run the removed tool; the cut-over history it records MAY stay as plain text. The application MUST keep running on PostgreSQL alone, with every remaining test passing.
+- **FR-012**: The legacy SQL Server driver (`mssql`, and with it `tedious`) MUST be removed from the dependency set,
+  together with the finished SQL Server → PostgreSQL migration tool (the copy script, its comparison helper and that
+  helper's unit test). The deployment guide MUST no longer tell anyone to run the removed tool; the cut-over history it
+  records MAY stay as plain text. The application MUST keep running on PostgreSQL alone, with every remaining test
+  passing.
 
 ### Key Entities
 

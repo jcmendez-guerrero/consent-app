@@ -20,7 +20,12 @@
 **Purpose**: Record the "before" numbers that later checks compare against. Do this on the current branch before any change.
 
 - [X] T001 Run `npm ci`, then record in `specs/011-fix-security-vulnerabilities/verification.md` (new file): `npm audit` summary (expect 8 packages: 1 critical, 5 high, 2 moderate), the bundle size from `du -sk dist`, the `npm test` result (6 test files), and the consent PDF generation time (one Consentimiento Informado PDF, timed in the browser on the counter device)
-- [X] T002 [P] Record the open Dependabot alerts in `specs/011-fix-security-vulnerabilities/verification.md` with `gh api 'repos/{owner}/{repo}/dependabot/alerts?state=open&per_page=100' --jq '.[] | [.number, .security_advisory.severity, .dependency.package.name] | @tsv'` (expect 16: #49, #50 and #52–#65; 1 critical, 8 high, 6 medium, 1 low), and record whether code scanning is enabled (`gh api 'repos/{owner}/{repo}/code-scanning/alerts?per_page=1'`: an error saying no analysis found means it is off) and the open secret-scanning count
+- [X] T002 [P] Record the open Dependabot alerts in `specs/011-fix-security-vulnerabilities/verification.md` with `gh
+  api 'repos/{owner}/{repo}/dependabot/alerts?state=open&per_page=100' --jq '.[] | [.number,
+  .security_advisory.severity, .dependency.package.name] | @tsv'` (expect 16: #49, #50 and #52–#65; 1 critical, 8 high,
+  6 medium, 1 low), and record whether code scanning is enabled (`gh api
+  'repos/{owner}/{repo}/code-scanning/alerts?per_page=1'`: an error saying no analysis found means it is off) and the
+  open secret-scanning count
 
 ---
 
@@ -30,7 +35,11 @@
 
 - [X] T003 Delete `server/db/tools/copy-from-sqlserver.js`, `server/db/tools/canonical.js` and `tests/unit/copy-canonical.test.mjs`; confirm nothing else imports them with `grep -rn "db/tools\|canonical.js" server src tests` (expect no hits)
 - [X] T004 Run `npm uninstall mssql` to update `package.json` and `package-lock.json`; confirm `npm ls mssql tedious` prints `(empty)`
-- [X] T005 [P] In `DEPLOYMENT.md`, remove the commands that run the removed tool: the sentence at about line 420 (`Comprobación: job_run server/db/tools/copy-from-sqlserver.js verify ...`) and the two `job_run server/db/tools/copy-from-sqlserver.js` lines in § 5.10 (about lines 517–518). Add one line in Spanish to § 5.10 saying the copy was done and the tool was removed in spec 011. Keep the rest of the cut-over record. Leave the explanatory comments in `server/db/pool.js` and `server/db/params.js` as they are.
+- [X] T005 [P] In `DEPLOYMENT.md`, remove the commands that run the removed tool: the sentence at about line 420
+  (`Comprobación: job_run server/db/tools/copy-from-sqlserver.js verify ...`) and the two `job_run
+  server/db/tools/copy-from-sqlserver.js` lines in § 5.10 (about lines 517–518). Add one line in Spanish to § 5.10
+  saying the copy was done and the tool was removed in spec 011. Keep the rest of the cut-over record. Leave the
+  explanatory comments in `server/db/pool.js` and `server/db/params.js` as they are.
 
 **Checkpoint**: `grep -rn "mssql\|copy-from-sqlserver" server tests package.json DEPLOYMENT.md` finds only the comments in `server/db/pool.js` and `server/db/params.js`.
 
@@ -71,9 +80,19 @@
 
 **Independent Test**: Every finding is recorded in `verification.md` as fixed or listed; quickstart § 5 passes completely.
 
-- [X] T013 [US3] Using the result from T002, record in `specs/011-fix-security-vulnerabilities/verification.md` whether code scanning is enabled. If it has open alerts, fix or dismiss each with a written reason (FR-005). If it is off, write "follow-up: enable code scanning" (do not change repository settings). If the secret-scanning count from T002 is above 0, rotate or remove each exposed secret, or dismiss it with a written reason
-- [X] T014 [P] [US3] Review `server/index.js` (`trust proxy` 1, `express.json` 5 MB limit, security headers), `server/middleware/auth.js`, `server/middleware/rateLimiter.js` and `server/middleware/errorHandler.js` for auth bypass, spoofable client IP in rate limiting, and error responses that leak internals; record each finding with severity and file:line in `specs/011-fix-security-vulnerabilities/verification.md`
-- [X] T015 [P] [US3] Review `server/routes/*.js` (especially the multer upload in `consentimientos.js`, remote signing in `firma.js`, session ownership in `registrosCombinados.js`, and outbound calls and secrets in `siweb360.js`) and the query building in `server/db/` for SQL injection, missing ownership checks (IDOR), missing upload size/type limits, and secrets in logs; record each finding with severity and file:line in `specs/011-fix-security-vulnerabilities/verification.md`
+- [X] T013 [US3] Using the result from T002, record in `specs/011-fix-security-vulnerabilities/verification.md` whether
+  code scanning is enabled. If it has open alerts, fix or dismiss each with a written reason (FR-005). If it is off,
+  write "follow-up: enable code scanning" (do not change repository settings). If the secret-scanning count from T002 is
+  above 0, rotate or remove each exposed secret, or dismiss it with a written reason
+- [X] T014 [P] [US3] Review `server/index.js` (`trust proxy` 1, `express.json` 5 MB limit, security headers),
+  `server/middleware/auth.js`, `server/middleware/rateLimiter.js` and `server/middleware/errorHandler.js` for auth
+  bypass, spoofable client IP in rate limiting, and error responses that leak internals; record each finding with
+  severity and file:line in `specs/011-fix-security-vulnerabilities/verification.md`
+- [X] T015 [P] [US3] Review `server/routes/*.js` (especially the multer upload in `consentimientos.js`, remote signing
+  in `firma.js`, session ownership in `registrosCombinados.js`, and outbound calls and secrets in `siweb360.js`) and the
+  query building in `server/db/` for SQL injection, missing ownership checks (IDOR), missing upload size/type limits,
+  and secrets in logs; record each finding with severity and file:line in
+  `specs/011-fix-security-vulnerabilities/verification.md`
 - [X] T016 [US3] Fix every critical/high finding from T014–T015 with the smallest change in the file concerned. Add a `node --test` case in `tests/unit/` for any fix with a branch or parser. List medium/low findings for the PR description in `specs/011-fix-security-vulnerabilities/verification.md`. If there are no critical/high findings, write "none" and skip the edits
 - [X] T017 [US3] Run `npm test`, `npx eslint .` and `npm run build` again after T016; record the bundle size from `du -sk dist` and compare it with T001 (it must be within 10 %, or a justification is written for the PR) in `specs/011-fix-security-vulnerabilities/verification.md`
 - [ ] T018 [US3] Do the manual browser verification in `specs/011-fix-security-vulnerabilities/quickstart.md` § 5 (consent flow with PDF under 3 s on the counter device, remote signing, consent guard and combined flow, Ficha de Entrega, deep links and trailing-slash routes, rate limit 429, CRM sync, ARCO+). Record pass/fail per item in `specs/011-fix-security-vulnerabilities/verification.md`
@@ -86,7 +105,10 @@
 
 - [X] T019 Confirm `src/lib/legal.js` is unchanged (`git diff --stat main -- src/lib/legal.js` is empty), so `LEGAL_VERSION` stays the same (FR-011)
 - [X] T020 Draft the PR description in `specs/011-fix-security-vulnerabilities/verification.md`: alerts closed (by number), packages removed, files deleted, review findings (fixed and listed), bundle-size delta, the code-scanning follow-up if any, and the constitution gates (spec, constitution, legal, browser, build)
-- [ ] T021 Before merge, open the PR and confirm (a) every CI job, including dependency review, passes on the first run after the final commit (SC-005, FR-009), and (b) the open Dependabot alerts for this branch's dependencies are all closed or covered, with no new critical/high alert since T002 (spec Edge Cases); if a new one appeared, fix it in this PR. Record both in `specs/011-fix-security-vulnerabilities/verification.md`
+- [ ] T021 Before merge, open the PR and confirm (a) every CI job, including dependency review, passes on the first run
+  after the final commit (SC-005, FR-009), and (b) the open Dependabot alerts for this branch's dependencies are all
+  closed or covered, with no new critical/high alert since T002 (spec Edge Cases); if a new one appeared, fix it in this
+  PR. Record both in `specs/011-fix-security-vulnerabilities/verification.md`
 - [ ] T022 After merge, check that `gh api 'repos/{owner}/{repo}/dependabot/alerts?state=open' --jq length` returns `0`; check again 7 days later (SC-001) and record both results in `specs/011-fix-security-vulnerabilities/verification.md`
 
 ---

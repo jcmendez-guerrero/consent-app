@@ -23,7 +23,11 @@ Snapshot: 2026-12-15. Dry run on a scratch copy of `package.json` and `package-l
 
 ## R-03: Removing `mssql` and the migration tool
 
-**Finding**: `mssql` is imported only by `server/db/tools/copy-from-sqlserver.js`. Its helper `canonical.js` is imported only by that script and by `tests/unit/copy-canonical.test.mjs`. `DEPLOYMENT.md` runs the tool at line 420 (a SQL-login check) and lines 517–518 (§ 5.10 copy and verify). `server/db/pool.js` and `server/db/params.js` mention mssql only in comments that explain why values are converted; those comments stay true and are kept. `.gitignore` ignores `migration-reports/`, which is harmless and kept.
+**Finding**: `mssql` is imported only by `server/db/tools/copy-from-sqlserver.js`. Its helper `canonical.js` is imported
+only by that script and by `tests/unit/copy-canonical.test.mjs`. `DEPLOYMENT.md` runs the tool at line 420 (a SQL-login
+check) and lines 517–518 (§ 5.10 copy and verify). `server/db/pool.js` and `server/db/params.js` mention mssql only in
+comments that explain why values are converted; those comments stay true and are kept. `.gitignore` ignores
+`migration-reports/`, which is harmless and kept.
 
 **Decision**: Delete the two tool files and the test. In `DEPLOYMENT.md`, remove the tool commands and add a one-line note that the data copy was done and the tool was removed in spec 011. Keep the record of what was done during the cut-over.
 

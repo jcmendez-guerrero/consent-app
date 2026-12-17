@@ -3,7 +3,10 @@
 ## Baseline (T001–T002, 2026-12-16, before any change)
 
 - `npm ci`: OK (postinstall build OK).
-- `npm audit`: **9 vulnerabilities (1 critical, 5 high, 3 moderate)**: `cross-spawn`, `dompurify`, `fast-xml-parser`, `minimatch`, `mssql`, `react-router`, `react-router-dom`, `tedious`, plus **`semver` 6.3.1** (moderate, GHSA-rfgr-cjwv-66j6, via `@babel/core` and `eslint-plugin-react`). `semver` is new since the 2026-12-15 snapshot and is handled under the spec's "new alerts" edge case. `minimatch` also has a third advisory, GHSA-hqmv-qgp3-jx75.
+- `npm audit`: **9 vulnerabilities (1 critical, 5 high, 3 moderate)**: `cross-spawn`, `dompurify`, `fast-xml-parser`,
+  `minimatch`, `mssql`, `react-router`, `react-router-dom`, `tedious`, plus **`semver` 6.3.1** (moderate,
+  GHSA-rfgr-cjwv-66j6, via `@babel/core` and `eslint-plugin-react`). `semver` is new since the 2026-12-15 snapshot and
+  is handled under the spec's "new alerts" edge case. `minimatch` also has a third advisory, GHSA-hqmv-qgp3-jx75.
 - Bundle: `du -sk dist` = **1600 KB**.
 - `npm test`: 29 tests in 6 files, 29 pass, 0 fail.
 - Consent PDF time: not measured in this session (needs the counter device); see T018.
@@ -29,7 +32,10 @@
 
 - T013: code scanning is enabled (CodeQL), with 0 open alerts. Secret scanning: 0 open. Nothing to fix or dismiss.
 - T014/T015: read-only review of `server/` (index, middleware, routes, db, lib). **No critical or high findings, so T016 made no code change.** Medium/low findings for the PR description:
-  - MEDIUM: no authorization inside the app. Every `/api/*` route relies on Container Apps authentication (Easy Auth) in front of it. `auth.js` only reads `X-MS-CLIENT-PRINCIPAL-NAME`, so the header can be spoofed if the container is ever reachable without the ingress. Fix: keep "require authentication" on, enable "Assignment required" on the enterprise app, and optionally add a `requireUser` middleware.
+  - MEDIUM: no authorization inside the app. Every `/api/*` route relies on Container Apps authentication (Easy Auth) in
+    front of it. `auth.js` only reads `X-MS-CLIENT-PRINCIPAL-NAME`, so the header can be spoofed if the container is
+    ever reachable without the ingress. Fix: keep "require authentication" on, enable "Assignment required" on the
+    enterprise app, and optionally add a `requireUser` middleware.
   - MEDIUM: `server/middleware/errorHandler.js:22-25` returns `err.message` for every non-DB error, including 500s from Blob or SiWeb360 (it can include upstream text), and logs the full error object. Fix: generic message for status ≥ 500; log only name and code.
   - LOW: no security headers (no helmet/CSP/HSTS/frame-ancestors; `X-Powered-By` is on).
   - LOW: `server/lib/siweb360.js:17-28` error messages include the search query (DNI/email/name) and up to 500 characters of the response body, and these are logged (`lib/siweb360.js:208,244`, `routes/siweb360.js:73`).

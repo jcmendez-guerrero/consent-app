@@ -6,7 +6,14 @@
 
 ## Summary
 
-Take the repository from 16 open Dependabot alerts (1 critical, 8 high, 6 medium, 1 low; 6 packages) and 8 `npm audit` findings to 0. A dry run on a scratch copy of the manifest and lockfile showed that two steps are enough: uninstall `mssql` (which removes `tedious`) and refresh the lockfile for the five other vulnerable packages within their existing ranges. `npm audit` then reports `found 0 vulnerabilities`. Removing `mssql` also deletes the finished SQL Server → PostgreSQL migration tool (`server/db/tools/`), its unit test, and the commands in `DEPLOYMENT.md` that run it. The floors in `package.json` are raised so a fresh install cannot fall back to vulnerable versions. On top of that, a read-only review of the server's security-sensitive code (FR-006) runs; any critical or high finding is fixed with the smallest change. No application screen, route or legal text changes.
+Take the repository from 16 open Dependabot alerts (1 critical, 8 high, 6 medium, 1 low; 6 packages) and 8 `npm audit`
+findings to 0. A dry run on a scratch copy of the manifest and lockfile showed that two steps are enough: uninstall
+`mssql` (which removes `tedious`) and refresh the lockfile for the five other vulnerable packages within their existing
+ranges. `npm audit` then reports `found 0 vulnerabilities`. Removing `mssql` also deletes the finished SQL Server →
+PostgreSQL migration tool (`server/db/tools/`), its unit test, and the commands in `DEPLOYMENT.md` that run it. The
+floors in `package.json` are raised so a fresh install cannot fall back to vulnerable versions. On top of that, a
+read-only review of the server's security-sensitive code (FR-006) runs; any critical or high finding is fixed with the
+smallest change. No application screen, route or legal text changes.
 
 ## Technical Context
 
