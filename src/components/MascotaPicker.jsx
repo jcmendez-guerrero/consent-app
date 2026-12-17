@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useDB, consentimientoVigente } from "../lib/store";
-import { inputCls } from "./ui";
+import { inputCls, Badge } from "./ui";
+import Icon from "./Icon";
 
 /**
  * Buscador de mascota por nombre de mascota, nombre del tutor, DNI o microchip.
@@ -63,28 +64,31 @@ export default function MascotaPicker({
               onClick={() => handleSelect?.(r)}
               className={`w-full rounded-xl border px-4 py-3 text-left transition ${
                 selId === r.mascota.id
-                  ? "border-brand-600 bg-brand-100"
-                  : "border-brand-200 bg-white hover:bg-brand-50"
+                  ? "border-brand-600 bg-info-subtle"
+                  : "border-outline-variant bg-surface-white hover:bg-brand-50"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-brand-800">
+                <span className="flex items-center gap-2 font-bold text-on-surface">
+                  {selId === r.mascota.id && (
+                    <Icon
+                      name="check_circle"
+                      className="text-brand-600"
+                      label="Seleccionada"
+                    />
+                  )}
                   {r.mascota.nombre}
-                  <span className="ml-2 text-sm font-normal text-brand-500">
+                  <span className="ml-2 text-sm font-normal text-on-surface-variant">
                     {r.mascota.raza}
                   </span>
                 </span>
                 {r.consentimiento ? (
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
-                    Consentimiento vigente
-                  </span>
+                  <Badge tipo="ok">Consentimiento vigente</Badge>
                 ) : (
-                  <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700">
-                    Sin consentimiento
-                  </span>
+                  <Badge tipo="error">Sin consentimiento</Badge>
                 )}
               </div>
-              <div className="text-sm text-brand-600">
+              <div className="text-sm text-on-surface-variant">
                 {r.cliente?.nombre_apellidos} · {r.cliente?.dni_nie} ·{" "}
                 {r.cliente?.telefono}
               </div>
@@ -92,7 +96,7 @@ export default function MascotaPicker({
           </li>
         ))}
         {resultados.length === 0 && (
-          <li className="rounded-xl border border-dashed border-brand-300 px-4 py-3 text-sm text-brand-500">
+          <li className="rounded-xl border border-dashed border-brand-300 px-4 py-3 text-sm text-on-surface-variant">
             No hay mascotas registradas{q && " con esa búsqueda"}. Da de alta al
             cliente en el formulario de consentimiento.
           </li>

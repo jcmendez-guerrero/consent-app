@@ -1,20 +1,21 @@
 import { Link } from "react-router-dom";
-import { useDB, useDBStatus } from "../lib/store";
-import { fmtFecha } from "../lib/utils";
-import { Card, Aviso } from "../components/ui";
+import { useDB, useDBStatus, refetch } from "../lib/store";
+import { fmtFecha, hoyISO } from "../lib/utils";
+import { Card, Aviso, Estado, Badge } from "../components/ui";
+import Icon from "../components/Icon";
 
 function VisitaFila({ visita, mascota, cliente }) {
   const abierta = visita.estado === "ingresada";
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-white px-4 py-3">
+    <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-outline-variant bg-surface-white px-4 py-3">
       <div>
-        <div className="font-bold text-brand-800">
+        <div className="font-bold text-on-surface">
           {mascota?.nombre || "—"}
-          <span className="ml-2 text-sm font-normal text-brand-500">
+          <span className="ml-2 text-sm font-normal text-on-surface-variant">
             {cliente?.nombre_apellidos}
           </span>
         </div>
-        <div className="text-sm text-brand-600">
+        <div className="text-sm text-on-surface-variant">
           {fmtFecha(visita.fecha)} · {(visita.servicios || []).join(", ")}
           {visita.precio && ` · ${visita.precio} €`}
           {visita.recargo_por_demora > 0 &&
@@ -25,21 +26,19 @@ function VisitaFila({ visita, mascota, cliente }) {
         <div className="flex items-center gap-2">
           <Link
             to={`/visita/${visita.id}/incidencias`}
-            className="rounded-full border border-brand-300 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700 hover:bg-brand-100"
+            className="min-h-11 inline-flex items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-surface-ice"
           >
             Incidencias
           </Link>
           <Link
             to={`/entrega/${visita.id}`}
-            className="rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white hover:bg-brand-700"
+            className="min-h-11 inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >
             Entregar →
           </Link>
         </div>
       ) : (
-        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
-          Entregada
-        </span>
+        <Badge tipo="ok">Entregada</Badge>
       )}
     </li>
   );
@@ -64,58 +63,83 @@ export default function Dashboard() {
     .sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
     .slice(0, 10)
     .map(conDatos);
+  // Visit dates are stored as local YYYY-MM-DD (hoyISO) when the pet is checked in.
+  const hoy = hoyISO();
+  const metricas = [
+    { label: "En el establecimiento", valor: abiertas.length },
+    {
+      label: "Ingresos de hoy",
+      valor: db.visitas.filter((v) => v.fecha?.slice(0, 10) === hoy).length,
+    },
+    { label: "Clientes", valor: db.clientes.length },
+  ];
 
   return (
     <div className="space-y-5">
       {cargandoDB && (
-        <div className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-brand-800 shadow-sm animate-pulse">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-          <span className="text-sm font-semibold">
-            Cargando datos e inicializando la base de datos… Por favor, espera
-            un momento.
-          </span>
-        </div>
+        <Estado
+          tipo="cargando"
+          mensaje="Cargando datos… Por favor, espera un momento."
+        />
       )}
 
       {errorDB && (
-        <Aviso tipo="error">
-          Error al conectar con la base de datos: {errorDB}. Comprueba tu
-          conexión o recarga la página.
-        </Aviso>
+        <Estado
+          tipo="error"
+          mensaje={`Error al conectar con la base de datos: ${errorDB}. Comprueba tu conexión.`}
+          onReintentar={refetch}
+        />
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Link
-          to="/consentimiento"
-          className="rounded-2xl bg-brand-600 p-5 text-white shadow transition hover:bg-brand-700"
-        >
-          <div className="text-3xl">✍️</div>
-          <div className="mt-2 text-lg font-bold">Nuevo cliente</div>
-          <div className="text-sm text-brand-100">
-            Firmar consentimiento informado (una sola vez)
-          </div>
-        </Link>
-        <Link
-          to="/ingreso"
-          className="rounded-2xl bg-brand-500 p-5 text-white shadow transition hover:bg-brand-600"
-        >
-          <div className="text-3xl">🐕</div>
-          <div className="mt-2 text-lg font-bold">Ingreso</div>
-          <div className="text-sm text-brand-100">
-            Recibir mascota y abrir visita
-          </div>
-        </Link>
-        <Link
-          to="/entrega"
-          className="rounded-2xl bg-brand-300 p-5 text-brand-900 shadow transition hover:bg-brand-400 hover:text-white"
-        >
-          <div className="text-3xl">🏠</div>
-          <div className="mt-2 text-lg font-bold">Entrega</div>
-          <div className="text-sm opacity-80">
-            Cerrar visita y entregar mascota
-          </div>
-        </Link>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-on-surface">
+            Mostrador DermoSpa
+          </h1>
+          <p className="text-sm text-on-surface-variant">
+            {abiertas.length} mascota(s) en el establecimiento.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/consentimiento"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 text-base font-semibold text-white shadow-sm transition hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-2"
+          >
+            <Icon name="draw" />
+            Nuevo cliente
+          </Link>
+          <Link
+            to="/ingreso"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-outline-variant bg-surface-white px-5 text-base font-semibold text-brand-700 transition hover:bg-surface-ice focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+          >
+            <Icon name="login" />
+            Ingreso
+          </Link>
+          <Link
+            to="/entrega"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-outline-variant bg-surface-white px-5 text-base font-semibold text-brand-700 transition hover:bg-surface-ice focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+          >
+            <Icon name="logout" />
+            Entrega
+          </Link>
+        </div>
       </div>
+
+      <dl className="grid grid-cols-3 gap-3">
+        {metricas.map((m) => (
+          <div
+            key={m.label}
+            className="rounded-xl border border-outline-variant bg-surface-white p-4 shadow-sm"
+          >
+            <dt className="text-xs font-semibold text-on-surface-variant">
+              {m.label}
+            </dt>
+            <dd className="font-display text-3xl font-bold text-on-surface tabular-nums">
+              {m.valor}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
       <Card
         title="Visitas abiertas"

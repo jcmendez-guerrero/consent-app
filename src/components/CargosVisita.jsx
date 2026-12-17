@@ -10,7 +10,7 @@ import {
   calcularTotalVisita,
   horaAhora,
 } from "../lib/utils";
-import { Card, TextInput, Aviso, inputCls } from "./ui";
+import { Card, TextInput, Aviso, Badge, inputCls } from "./ui";
 
 export default function CargosVisita({ visita, onActualizado }) {
   // Contact state
@@ -228,9 +228,9 @@ export default function CargosVisita({ visita, onActualizado }) {
         subtitle="Auditoría de llamadas, mensajes o consultas presenciales realizadas durante el servicio."
       >
         {contactos.length > 0 ? (
-          <div className="mb-4 overflow-x-auto rounded-xl border border-brand-200">
+          <div className="mb-4 overflow-x-auto rounded-xl border border-outline-variant">
             <table className="w-full text-left text-xs">
-              <thead className="bg-brand-50 text-brand-700 font-bold border-b border-brand-200">
+              <thead className="bg-brand-50 text-brand-700 font-bold border-b border-outline-variant">
                 <tr>
                   <th className="p-2.5">Fecha y hora</th>
                   <th className="p-2.5">Canal</th>
@@ -240,7 +240,7 @@ export default function CargosVisita({ visita, onActualizado }) {
                   <th className="p-2.5">Nota</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-brand-100 text-brand-900/90">
+              <tbody className="divide-y divide-brand-100 text-on-surface-variant">
                 {contactos.map((c) => (
                   <tr key={c.id}>
                     <td className="p-2.5 whitespace-nowrap">
@@ -255,12 +255,12 @@ export default function CargosVisita({ visita, onActualizado }) {
                       <span
                         className={`inline-block rounded-md px-2 py-0.5 ${
                           c.resultado === "acepta"
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? "bg-success-subtle text-success"
                             : c.resultado === "rechaza"
-                              ? "bg-red-100 text-red-800"
+                              ? "bg-danger-subtle text-danger"
                               : c.resultado === "no_localizado"
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-blue-100 text-blue-800"
+                                ? "bg-warning-subtle text-on-surface"
+                                : "bg-info-subtle text-info"
                         }`}
                       >
                         {c.resultado}
@@ -274,15 +274,15 @@ export default function CargosVisita({ visita, onActualizado }) {
             </table>
           </div>
         ) : (
-          <p className="mb-4 text-xs italic text-brand-400">
+          <p className="mb-4 text-xs italic text-on-surface-variant">
             Aún no se ha registrado ningún intento de contacto en esta visita.
           </p>
         )}
 
-        <div className="rounded-xl border border-brand-200 bg-brand-50/40 p-4">
-          <h4 className="text-sm font-bold text-brand-800 mb-3">
+        <div className="rounded-xl border border-outline-variant bg-brand-50/40 p-4">
+          <h3 className="text-sm font-bold text-on-surface mb-3">
             Registrar nuevo intento de contacto
-          </h4>
+          </h3>
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-brand-700 mb-1">
@@ -340,7 +340,7 @@ export default function CargosVisita({ visita, onActualizado }) {
               type="button"
               onClick={handleAddContacto}
               disabled={guardandoContacto}
-              className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+              className="min-h-11 rounded-lg bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {guardandoContacto ? "Registrando…" : "+ Registrar contacto"}
             </button>
@@ -357,10 +357,10 @@ export default function CargosVisita({ visita, onActualizado }) {
           <div
             className={`rounded-xl border p-4 font-bold text-sm ${
               cargoManipulacion.respuesta === "aceptado"
-                ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                ? "border-success/30 bg-success-subtle text-success"
                 : cargoManipulacion.respuesta === "rechazado"
-                  ? "border-amber-300 bg-amber-50 text-amber-800"
-                  : "border-slate-300 bg-slate-50 text-slate-700"
+                  ? "border-warning/40 bg-warning-subtle text-on-surface"
+                  : "border-outline-variant bg-surface-ice text-on-surface-variant"
             }`}
           >
             {cargoManipulacion.respuesta === "aceptado" && (
@@ -410,7 +410,7 @@ export default function CargosVisita({ visita, onActualizado }) {
                   type="button"
                   onClick={handleAplicarManipulacion}
                   disabled={guardandoManipulacion || !selContactoManipulacion}
-                  className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-40"
+                  className="min-h-11 rounded-lg bg-brand-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-40"
                 >
                   {guardandoManipulacion
                     ? "Aplicando…"
@@ -418,7 +418,7 @@ export default function CargosVisita({ visita, onActualizado }) {
                 </button>
               </div>
             ) : (
-              <p className="text-xs italic text-amber-700 bg-amber-50 p-3 rounded-lg border border-amber-200">
+              <p className="text-xs italic text-on-surface bg-warning-subtle p-3 rounded-lg border border-warning/40">
                 Primero debes registrar un contacto con resultado
                 &apos;acepta&apos;, &apos;rechaza&apos; o &apos;no
                 localizado&apos;.
@@ -434,27 +434,27 @@ export default function CargosVisita({ visita, onActualizado }) {
         subtitle="En caso de infestación por pulgas o garrapatas, se comunica al tutor para tratamiento especial o se decide la actuación sanitaria."
       >
         {!visita.parasitos_detectados ? (
-          <div className="flex items-center justify-between rounded-xl border border-brand-200 bg-white p-4">
-            <span className="text-sm font-semibold text-brand-800">
+          <div className="flex items-center justify-between rounded-xl border border-outline-variant bg-surface-white p-4">
+            <span className="text-sm font-semibold text-on-surface">
               No se han detectado parásitos durante el baño o revisión.
             </span>
             <button
               type="button"
               onClick={handleDetectarParasitos}
               disabled={guardandoParasitos}
-              className="rounded-xl border border-amber-400 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
+              className="min-h-11 rounded-lg border border-warning/40 bg-warning-subtle px-4 py-2 text-xs font-semibold text-on-surface hover:bg-warning-subtle"
             >
               ⚠️ Marcar parásitos detectados
             </button>
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
-              <p className="font-bold text-amber-900 text-sm">
+            <div className="rounded-xl border border-warning/40 bg-warning-subtle p-4">
+              <p className="font-bold text-on-surface text-sm">
                 ⚠️ Parásitos detectados en la mascota.
               </p>
               {visita.parasitos_decision && (
-                <p className="mt-1 text-xs text-amber-800">
+                <p className="mt-1 text-xs text-on-surface">
                   Decisión registrada:{" "}
                   <strong>{visita.parasitos_decision}</strong>
                   {visita.parasitos_motivo
@@ -465,13 +465,13 @@ export default function CargosVisita({ visita, onActualizado }) {
             </div>
 
             {/* Tratamiento especial con cargo */}
-            <div className="rounded-xl border border-brand-200 bg-white p-4">
-              <h4 className="text-xs font-bold text-brand-800 mb-2">
+            <div className="rounded-xl border border-outline-variant bg-surface-white p-4">
+              <h3 className="text-xs font-bold text-on-surface mb-2">
                 Opción A: Tratamiento especial antiparasitario (autorizado por
                 el tutor)
-              </h4>
+              </h3>
               {cargoParasitos ? (
-                <p className="text-sm font-bold text-emerald-700">
+                <p className="text-sm font-bold text-success">
                   ✓ Tratamiento antiparasitario aplicado:{" "}
                   {cargoParasitos.importe} € ({cargoParasitos.descripcion})
                 </p>
@@ -514,7 +514,7 @@ export default function CargosVisita({ visita, onActualizado }) {
                     type="button"
                     onClick={handleAplicarTratamientoParasitos}
                     disabled={guardandoParasitos || !selContactoParasitos}
-                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-40"
+                    className="min-h-11 rounded-lg bg-success px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
                   >
                     Aplicar tratamiento especial
                   </button>
@@ -524,11 +524,11 @@ export default function CargosVisita({ visita, onActualizado }) {
 
             {/* Decisiones del peluquero sin cargo */}
             {!cargoParasitos && (
-              <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4">
-                <h4 className="text-xs font-bold text-brand-800 mb-2">
+              <div className="rounded-xl border border-outline-variant bg-brand-50/50 p-4">
+                <h3 className="text-xs font-bold text-on-surface mb-2">
                   Opción B: Decisión del centro sin tratamiento especial
                   autorizado
-                </h4>
+                </h3>
                 <div className="mb-2">
                   <TextInput
                     value={paraDecisionMotivo}
@@ -541,7 +541,7 @@ export default function CargosVisita({ visita, onActualizado }) {
                     type="button"
                     onClick={() => handleDecisionParasitos("continuar_normal")}
                     disabled={guardandoParasitos}
-                    className="rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                    className="min-h-11 rounded-lg border border-brand-300 bg-surface-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"
                   >
                     Continuar baño normal (aislado)
                   </button>
@@ -549,7 +549,7 @@ export default function CargosVisita({ visita, onActualizado }) {
                     type="button"
                     onClick={() => handleDecisionParasitos("detener")}
                     disabled={guardandoParasitos}
-                    className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                    className="min-h-11 rounded-lg border border-danger/30 bg-danger-subtle px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger-subtle"
                   >
                     Detener servicio (procede a interrupción)
                   </button>
@@ -566,8 +566,8 @@ export default function CargosVisita({ visita, onActualizado }) {
         subtitle="Por causas justificadas de comportamiento peligroso o motivos sanitarios de salud."
       >
         {visita.interrumpida ? (
-          <div className="rounded-xl border border-red-400 bg-red-50 p-4 text-sm text-red-900">
-            <h4 className="font-bold text-base">⚠️ Servicio interrumpido</h4>
+          <div className="rounded-xl border border-danger/30 bg-danger-subtle p-4 text-sm text-danger">
+            <h3 className="font-bold text-base">⚠️ Servicio interrumpido</h3>
             <div className="mt-2 space-y-1 text-xs">
               <p>
                 <strong>Causa:</strong> {visita.interrupcion_causa}
@@ -628,7 +628,7 @@ export default function CargosVisita({ visita, onActualizado }) {
             </div>
 
             {/* Cálculo transparente según regla contractual */}
-            <div className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs text-brand-900">
+            <div className="rounded-xl border border-outline-variant bg-brand-50 p-3 text-xs text-on-surface">
               <p className="font-bold">
                 Cálculo del importe retenido según la regla contractual:
               </p>
@@ -644,7 +644,7 @@ export default function CargosVisita({ visita, onActualizado }) {
                     {visita.hora_inicio_servicio || "—"} · Interrupción:{" "}
                     {intHora}
                     <br />
-                    <strong className="text-sm text-brand-800">
+                    <strong className="text-sm text-on-surface">
                       Importe retenido calculado:{" "}
                       {importeRetenidoCalculado.toFixed(2)} €
                     </strong>
@@ -656,7 +656,7 @@ export default function CargosVisita({ visita, onActualizado }) {
                     el <strong>importe íntegro</strong> del servicio
                     presupuestado:
                     <br />
-                    <strong className="text-sm text-brand-800">
+                    <strong className="text-sm text-on-surface">
                       Importe retenido: {importeRetenidoCalculado.toFixed(2)} €
                       (100 %)
                     </strong>
@@ -665,12 +665,12 @@ export default function CargosVisita({ visita, onActualizado }) {
               </p>
             </div>
 
-            <label className="flex cursor-pointer items-start gap-2.5 text-xs font-semibold text-brand-800">
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs font-semibold text-on-surface">
               <input
                 type="checkbox"
                 checked={intConfirmado}
                 onChange={(e) => setIntConfirmado(e.target.checked)}
-                className="mt-0.5 h-5 w-5 rounded accent-[#016581]"
+                className="mt-0.5 h-5 w-5 rounded accent-brand-600"
               />
               <span>
                 Confirmo la interrupción del servicio y el importe retenido de{" "}
@@ -682,7 +682,7 @@ export default function CargosVisita({ visita, onActualizado }) {
               type="button"
               onClick={handleInterrumpir}
               disabled={guardandoInterrupcion || !intConfirmado}
-              className="rounded-xl bg-red-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-40"
+              className="min-h-11 rounded-lg bg-danger px-5 py-2.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
             >
               {guardandoInterrupcion
                 ? "Interrumpiendo…"
@@ -694,14 +694,14 @@ export default function CargosVisita({ visita, onActualizado }) {
 
       {/* 5. Desglose y total de la visita */}
       <Card title="5. Resumen económico de la visita">
-        <div className="space-y-2 text-sm">
-          <div className="flex justify-between border-b border-brand-100 py-1.5">
+        <div className="space-y-2 text-sm tabular-nums">
+          <div className="flex justify-between border-b border-outline-variant py-1.5">
             <span className="text-brand-700">
               {visita.interrumpida
                 ? "Base retenida por interrupción:"
                 : "Precio base presupuestado:"}
             </span>
-            <span className="font-semibold text-brand-900">
+            <span className="font-semibold text-on-surface">
               {desgloseTotal.base.toFixed(2)} €
             </span>
           </div>
@@ -715,25 +715,28 @@ export default function CargosVisita({ visita, onActualizado }) {
             .map((c) => (
               <div
                 key={c.id}
-                className="flex justify-between border-b border-brand-100 py-1.5 text-xs"
+                className="flex justify-between border-b border-outline-variant py-1.5 text-xs"
               >
                 <span className="text-brand-600">
                   + {c.descripcion} ({c.tipo}):
                 </span>
-                <span className="font-semibold text-brand-800">
+                <span className="font-semibold text-on-surface">
                   {Number(c.importe).toFixed(2)} €
                 </span>
               </div>
             ))}
 
           {desgloseTotal.recargoDemora > 0 && (
-            <div className="flex justify-between border-b border-brand-100 py-1.5 text-xs text-amber-800 font-semibold">
-              <span>+ Recargo por demora en recogida:</span>
+            <div className="flex items-center justify-between border-b border-outline-variant py-1.5 text-xs text-on-surface font-semibold">
+              <span className="flex items-center gap-2">
+                <Badge tipo="warning">Demora</Badge>+ Recargo por demora en
+                recogida:
+              </span>
               <span>{desgloseTotal.recargoDemora.toFixed(2)} €</span>
             </div>
           )}
 
-          <div className="flex justify-between pt-2 text-base font-bold text-brand-900">
+          <div className="flex justify-between pt-2 font-display text-lg font-bold text-on-surface">
             <span>TOTAL ACTUAL:</span>
             <span>{desgloseTotal.total.toFixed(2)} €</span>
           </div>

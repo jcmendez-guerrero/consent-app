@@ -21,7 +21,6 @@
     "express": "^4.22.3",
     "express-rate-limit": "^7.0.0",
     "jspdf": "^4.2.1",
-    "mssql": "^11.0.3",
     "multer": "^2.5.0",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
@@ -41,6 +40,6 @@
     "vite": "^6.4.4"
   },
   "overrides": {
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.8"
   }
 }

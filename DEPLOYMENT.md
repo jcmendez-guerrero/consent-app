@@ -402,7 +402,7 @@ Primera ejecución: `job_run server/db/migrate.js` (0001 y 0002; `consent_app` y
 solo concede los permisos de las tablas).
 
 Espera a que cada ejecución termine antes de lanzar la siguiente. Una ejecución que sale con código
-distinto de 0 queda como fallida: `verify` sale con 2 si hay diferencias. Vaciar la base tras el ensayo:
+distinto de 0 queda como fallida. Vaciar la base tras el ensayo:
 sección 5.3.
 
 ### 5.7 Lectura de la base SQL antigua para el job (T080)
@@ -417,7 +417,11 @@ ALTER ROLE db_datareader ADD MEMBER [azu-umi-consent-ops-np-01];
 
 Es el único cambio en la base antigua; desaparece con ella en la retirada. Hecho el 2026-12-13 desde
 la CLI con la cuenta administradora (regla temporal del firewall SQL para la IP propia, borrada
-después). Comprobación: `job_run server/db/tools/copy-from-sqlserver.js verify` lee las 8 tablas.
+después).
+
+Retirado el 2026-12-17 en la spec 011, al quitar la herramienta de copia:
+`DROP USER [azu-umi-consent-ops-np-01];` en `azu-sql-consent-app-01`, con `sqlcmd` y la misma regla
+temporal del firewall, borrada después. El job ya no lee la base antigua.
 
 Si la conexión falla con *not accessible due to Azure Key Vault critical error* (`az sql db show`
 da `Inaccessible`), la base ha perdido el acceso a su clave TDE (`azu-key-tde-np-01`). Con la clave
@@ -507,24 +511,10 @@ La asignación obligatoria de usuarios vive en la aplicación empresarial y vale
 
 ### 5.10 Copia y verificación (T081 y el corte)
 
-Siempre fuera del horario de la tienda. Antes de copiar, desactiva la revisión para que su limpieza no
-toque filas; en el corte real, sigue el orden de `records/cutover-plan.md`.
-
-```bash
-REV=$(az containerapp revision list -g $RG -n $APP --query "[?properties.active].name" -o tsv)
-az containerapp revision deactivate --resource-group $RG --name $APP --revision $REV
-
-job_run server/db/tools/copy-from-sqlserver.js copy           # el destino debe estar vacío
-job_run server/db/tools/copy-from-sqlserver.js verify --json  # 0 = igual, 2 = diferencias
-
-az containerapp revision activate --resource-group $RG --name $APP --revision $REV
-```
-
-En el corte real la base es `consent`: antes de copiar, `PGDB=consent` y
-`--set-env-vars PG_DATABASE=consent` en `az containerapp update` y en `az containerapp job update`.
-
-Vuelta atrás: `verify --json` completo (lista lo creado, cambiado o borrado desde el corte) y
-`verify --since <instante de corte>`; pasos en `records/cutover-plan.md`.
+La copia y la verificación ya se hicieron; el orden seguido está en
+`specs/009-postgresql-container-migration/records/cutover-plan.md`. La herramienta de copia desde
+SQL Server (`server/db/tools/`) y el paquete `mssql` se retiraron en la spec 011, así que la vuelta
+atrás con `verify` ya no está disponible.
 
 ### 5.11 Publicar una versión y volver atrás
 
