@@ -3,9 +3,10 @@
 Instrucciones para desplegar y mantener la app en Azure App Service con Azure SQL
 Database. Reflejan exactamente el despliegue ya realizado en el entorno actual.
 
-> **Migración a PostgreSQL en curso (spec 009).** El código de esta rama solo funciona con PostgreSQL.
-> No lo despliegues en producción antes del corte (sección 5): con la configuración `SQL_*` actual la
-> app dejaría de funcionar. La versión que corresponde a Azure SQL es la etiqueta git `pre-postgres`.
+> **Corte a PostgreSQL hecho (spec 009).** Producción es la container app de la sección 5, que se publica
+> sola al fusionar en `main` (5.14). Las secciones 1-3 describen la web app de App Service con Azure SQL,
+> que solo se conserva hasta su retirada (5.13, T092 de la spec 009); no despliegues este código en ella. La
+> versión que corresponde a Azure SQL es la etiqueta git `pre-postgres`.
 
 ## Recursos de Azure implicados
 
@@ -518,6 +519,9 @@ atrás con `verify` ya no está disponible.
 
 ### 5.11 Publicar una versión y volver atrás
 
+Desde la spec 012 esto lo hace solo el job `desplegar` al fusionar en `main` (5.14); estos pasos quedan para
+publicar a mano o volver atrás.
+
 ```bash
 TAG=$(git rev-parse --short HEAD)
 az acr build --registry $ACR --image consent-app:$TAG .
@@ -556,3 +560,76 @@ borra el servidor restaurado.
 
 Tras los 7 días de aceptación, según la lista de `records/cutover-plan.md`: recurso a recurso, nunca el
 grupo. Después se quitan de este documento las secciones de App Service y SQL (T063).
+
+### 5.14 Publicación automática (spec 012)
+
+Cada push a `main` (cada PR fusionado) ejecuta el job `desplegar` de `.github/workflows/ci.yml` cuando
+`pruebas` y `linting` han pasado. Hace lo mismo que 5.11, en este orden:
+
+1. Construye `consent-app:<7 primeros caracteres del commit>` con `az acr build`.
+2. Ejecuta `server/db/migrate.js` con el job de operaciones y la imagen nueva, y espera (máximo 15 min). Si
+   no termina en `Succeeded`, la app no se toca.
+3. Anota la imagen actual y actualiza la container app.
+4. Comprueba que la revisión nueva lleva la imagen nueva y está sana, y que `/api/clientes` sin sesión
+   devuelve 401 (máximo 5 min).
+5. Si falla la actualización o la comprobación, o la ejecución se cancela o agota su tiempo desde el paso 3,
+   vuelve a la imagen anterior. La ejecución queda en rojo igualmente y GitHub avisa.
+6. Escribe en el resumen de la ejecución el commit, las imágenes, la migración, la revisión y el resultado
+   (`correcto`, `fallido`, `revertido` o `revertir falló: seguir 5.11`).
+
+Solo hay un despliegue a la vez: si se fusionan dos PR seguidos, el segundo espera y queda publicado el
+último. Contrato completo: `specs/012-auto-deploy-azure/contracts/deploy-job.md`.
+
+Como fusionar ya es publicar, la prueba en el navegador de los tres formularios en el dispositivo del
+mostrador (constitución, principio II y puerta 4) se hace **antes** de fusionar.
+
+No uses `job_run` (5.6) mientras haya un `desplegar` en marcha: los dos cambian el job de operaciones.
+
+#### Preparación (una sola vez, con sesión de administrador)
+
+GitHub entra en Azure con OIDC: no hay contraseñas ni claves guardadas. La identidad solo acepta tokens de
+ejecuciones de `main` de este repositorio. No tiene permisos directos sobre la base de datos, pero decide qué
+ejecutan la app y el job de operaciones (que entra como propietario de la base): quien pueda fusionar en `main`
+puede llegar a los datos. Con las variables de 5.1:
+
+```bash
+DEPLOY_ID=azu-umi-consent-deploy-np-01
+az identity create -g $RG -n $DEPLOY_ID -l $LOC
+az identity federated-credential create -g $RG --identity-name $DEPLOY_ID --name github-main \
+  --issuer https://token.actions.githubusercontent.com \
+  --subject repo:jcmendez-guerrero/consent-app:ref:refs/heads/main \
+  --audiences api://AzureADTokenExchange
+
+DEPLOY_OBJ=$(az identity show -g $RG -n $DEPLOY_ID --query principalId -o tsv)
+ACR_RES=$(az acr show --name $ACR --query id -o tsv)
+APP_RES=$(az containerapp show -g $RG -n $APP --query id -o tsv)
+JOB_RES=$(az containerapp job show -g $RG -n $JOB --query id -o tsv)
+asignar() {
+  az role assignment create --assignee-object-id $DEPLOY_OBJ --assignee-principal-type ServicePrincipal \
+    --role "$1" --scope "$2" -o none
+}
+asignar "Container Registry Tasks Contributor" $ACR_RES   # az acr build
+asignar AcrPush $ACR_RES                                  # la tarea sube la imagen
+asignar Contributor $APP_RES                              # solo la container app
+asignar Contributor $JOB_RES                              # solo el job de operaciones
+asignar "Managed Identity Operator" $APP_ID_RES           # Azure revalida las identidades en cada update
+asignar "Managed Identity Operator" $JOB_ID_RES
+
+# Identificadores, no secretos: van como variables del repositorio
+gh variable set AZURE_CLIENT_ID --body "$(az identity show -g $RG -n $DEPLOY_ID --query clientId -o tsv)"
+gh variable set AZURE_TENANT_ID --body "$(az account show --query tenantId -o tsv)"
+gh variable set AZURE_SUBSCRIPTION_ID --body "$(az account show --query id -o tsv)"
+```
+
+Por comprobar al hacerlo (research R-03 de la spec 012): si el registro usa permisos ABAC por repositorio,
+cambia `AcrPush` por `Container Registry Repository Writer` sobre el repositorio `consent-app`; si la
+primera ejecución actualiza la app y el job sin `Managed Identity Operator`, quita esas dos asignaciones.
+Comprobación: quickstart V1 de la spec 012. Anota aquí la fecha y lo que hubo que cambiar.
+
+#### Si falla
+
+- Antes del paso 3 (build, login o migración): producción no ha cambiado. Corrige y vuelve a ejecutar el
+  job desde GitHub, o publica a mano con 5.11.
+- `revertido`: producción vuelve a tener la imagen anterior. Mira los registros de la revisión fallida
+  (`az containerapp logs show`) y corrige con un PR nuevo.
+- `revertir falló: seguir 5.11`: vuelve a la etiqueta anterior a mano con 5.11.
