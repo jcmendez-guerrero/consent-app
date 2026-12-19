@@ -10,9 +10,10 @@ permissions:
 env:
   TZ: UTC
 
+# En los PR se cancela la ejecución anterior; en main nunca, para no cortar un despliegue a medias (spec 012).
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Revisión de las dependencias que añade o cambia el PR, con la base de avisos de GitHub (ADR-16). Bloquea las
   # vulnerabilidades altas o críticas de ejecución y las críticas de desarrollo; el resto aparece como aviso.
@@ -41,7 +42,7 @@ jobs:
           allow-ghsas: GHSA-gcqx-w48m-w2h4
           comment-summary-in-pr: on-failure
       - name: Avisos (medias y bajas, y altas de desarrollo; no bloquea)
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 #v5.0.0 
+        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 #v5.0.0
         with:
           fail-on-severity: low
           fail-on-scopes: runtime, development
@@ -100,4 +101,168 @@ jobs:
           VALIDATE_PYTHON_RUFF: false
           VALIDATE_PYTHON_RUFF_FORMAT: false
           SAVE_SUPER_LINTER_SUMMARY: true
-          
+
+  # Publica en producción cada commit de main que pasa las pruebas y el linting (spec 012, DEPLOYMENT.md 5.14).
+  # Entra en Azure por OIDC: no hay secretos, solo los identificadores de vars.AZURE_*.
+  desplegar:
+    name: Despliegue en Azure
+    needs: [pruebas, linting]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RG: azu-rg-app-consent-np-01
+      ACR: azuacrsharedmaxnp01
+      APP: azu-ca-consent-np-01
+      JOB: azu-caj-consent-ops-np-01
+      REPO: consent-app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Entrar en Azure
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Construir imagen
+        id: imagen
+        run: |
+          set -euo pipefail
+          az config set extension.use_dynamic_install=yes_without_prompt -o none
+          TAG=${GITHUB_SHA::7}
+          az acr build --registry "$ACR" --image "$REPO:$TAG" .
+          LS=$(az acr show --name "$ACR" --query loginServer -o tsv)
+          echo "image=$LS/$REPO:$TAG" >> "$GITHUB_OUTPUT"
+
+      # migrate.js es idempotente: sin migraciones nuevas no hace nada.
+      - name: Migrar
+        id: migrar
+        env:
+          IMAGE: ${{ steps.imagen.outputs.image }}
+        run: |
+          set -euo pipefail
+          az containerapp job update -g "$RG" -n "$JOB" --image "$IMAGE" \
+            --command node --args server/db/migrate.js -o none
+          EJ=$(az containerapp job start -g "$RG" -n "$JOB" --query name -o tsv)
+          echo "ejecucion=$EJ" >> "$GITHUB_OUTPUT"
+          LIMITE=$((SECONDS + 900))
+          # En los bucles de espera, "|| true": un fallo puntual de Azure cuenta como "aún no" y decide el límite.
+          while :; do
+            ESTADO=$(az containerapp job execution show -g "$RG" -n "$JOB" --job-execution-name "$EJ" \
+              --query properties.status -o tsv) || true
+            echo "estado=$ESTADO" >> "$GITHUB_OUTPUT"
+            case "$ESTADO" in
+              Succeeded) break ;;
+              Failed | Stopped | Degraded)
+                echo "::error::La migración $EJ terminó en $ESTADO; la app no se ha tocado. Registros: DEPLOYMENT.md 5.6."
+                exit 1 ;;
+            esac
+            if ((SECONDS > LIMITE)); then
+              echo "::error::La migración $EJ no terminó en 15 min (estado $ESTADO); la app no se ha tocado."
+              exit 1
+            fi
+            sleep 10
+          done
+
+      - name: Actualizar la app
+        id: actualizar
+        env:
+          IMAGE: ${{ steps.imagen.outputs.image }}
+        run: |
+          set -euo pipefail
+          PREVIA=$(az containerapp show -g "$RG" -n "$APP" --query "properties.template.containers[0].image" -o tsv)
+          echo "previa=$PREVIA" >> "$GITHUB_OUTPUT"
+          az containerapp update -g "$RG" -n "$APP" --image "$IMAGE" -o none
+
+      # La 401 sola solo prueba Easy Auth, que responde antes que la app: por eso también la salud de la revisión.
+      - name: Comprobar
+        id: comprobar
+        env:
+          IMAGE: ${{ steps.imagen.outputs.image }}
+        run: |
+          set -euo pipefail
+          LIMITE=$((SECONDS + 300))
+          HTTP=
+          while :; do
+            REV=$(az containerapp show -g "$RG" -n "$APP" --query properties.latestRevisionName -o tsv) || true
+            read -r IMG SALUD ESTADO < <(az containerapp revision show -g "$RG" -n "$APP" --revision "$REV" \
+              --query "{i:properties.template.containers[0].image,h:properties.healthState,r:properties.runningState}" \
+              -o json | jq -r '[.i, .h, .r] | @tsv') || true
+            if [[ "$IMG" == "$IMAGE" && "$SALUD" == Healthy && "$ESTADO" =~ ^Running(AtMaxScale)?$ ]]; then
+              echo "revision=$REV" >> "$GITHUB_OUTPUT"
+              FQDN=$(az containerapp show -g "$RG" -n "$APP" --query properties.configuration.ingress.fqdn -o tsv) || true
+              HTTP=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://$FQDN/api/clientes") || true
+              echo "http=$HTTP" >> "$GITHUB_OUTPUT"
+              if [[ "$HTTP" == 401 ]]; then break; fi
+            fi
+            if ((SECONDS > LIMITE)); then
+              echo "::error::La revisión $REV no responde bien en 5 min (imagen $IMG, salud $SALUD, estado $ESTADO," \
+                "/api/clientes sin sesión: ${HTTP:-sin probar}, se espera 401)."
+              exit 1
+            fi
+            sleep 10
+          done
+
+      # Un timeout o una cancelación dan cancelled(), no failure(): también hay que volver atrás. Se mira "previa" y no
+      # si el paso acabó bien: un update que falla o se corta puede haber cambiado ya la app.
+      - name: Volver a la versión anterior
+        id: revertir
+        if: (failure() || cancelled()) && steps.actualizar.outputs.previa != ''
+        env:
+          PREVIA: ${{ steps.actualizar.outputs.previa }}
+        run: |
+          set -euo pipefail
+          az containerapp update -g "$RG" -n "$APP" --image "$PREVIA" -o none
+          LIMITE=$((SECONDS + 300))
+          while :; do
+            REV=$(az containerapp show -g "$RG" -n "$APP" --query properties.latestRevisionName -o tsv) || true
+            read -r IMG SALUD ESTADO < <(az containerapp revision show -g "$RG" -n "$APP" --revision "$REV" \
+              --query "{i:properties.template.containers[0].image,h:properties.healthState,r:properties.runningState}" \
+              -o json | jq -r '[.i, .h, .r] | @tsv') || true
+            if [[ "$IMG" == "$PREVIA" && "$SALUD" == Healthy && "$ESTADO" =~ ^Running(AtMaxScale)?$ ]]; then break; fi
+            if ((SECONDS > LIMITE)); then
+              echo "::error::Tras volver a $PREVIA la revisión $REV no está sana en 5 min: seguir DEPLOYMENT.md 5.11."
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "Revertido a $PREVIA"
+
+      - name: Resumen
+        if: always()
+        env:
+          IMAGE: ${{ steps.imagen.outputs.image }}
+          PREVIA: ${{ steps.actualizar.outputs.previa }}
+          EJ: ${{ steps.migrar.outputs.ejecucion }}
+          MIG: ${{ steps.migrar.outputs.estado }}
+          REV: ${{ steps.comprobar.outputs.revision }}
+          HTTP: ${{ steps.comprobar.outputs.http }}
+          REVERTIR: ${{ steps.revertir.outcome }}
+          ESTADO_JOB: ${{ job.status }}
+        run: |
+          case "$REVERTIR" in
+            success) RESULTADO=revertido ;;
+            failure | cancelled) RESULTADO="revertir falló: seguir 5.11" ;;
+            *) if [[ "$ESTADO_JOB" == success ]]; then RESULTADO=correcto; else RESULTADO=fallido; fi ;;
+          esac
+          {
+            echo "### Despliegue en Azure"
+            echo ""
+            echo "| Campo | Valor |"
+            echo "| --- | --- |"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            echo "| Imagen | \`${IMAGE:-—}\` |"
+            echo "| Imagen anterior | \`${PREVIA:-—}\` |"
+            echo "| Migración | ${EJ:-—} ${MIG:-—} |"
+            echo "| Revisión | ${REV:-—} |"
+            echo "| /api/clientes sin sesión | ${HTTP:-—} |"
+            echo "| Resultado | **$RESULTADO** |"
+          } >> "$GITHUB_STEP_SUMMARY"
