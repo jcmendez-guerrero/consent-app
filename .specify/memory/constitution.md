@@ -1,4 +1,15 @@
 <!-- Sync Impact Report
+Version change: 1.1.0 → 1.1.1 (2026-12-19)
+Bump rationale: PATCH — clarifies that the `localStorage` rule in Security & Compliance protects
+  personal and sensitive data; per-device display preferences without personal data are allowed.
+  Motivation: feature 013-ui-shell-clients (theme and side-menu state). Approved by the owner.
+Modified principles: none
+Modified sections: Security & Compliance (`localStorage` bullet)
+Migration impact: none on data records, form flows, bundle or legal text
+Templates reviewed: not required for a PATCH amendment
+Follow-up done: specs/013-ui-shell-clients plan.md and research R-05 cite v1.1.1
+
+Previous report (1.1.0):
 Version change: 1.0.0 → 1.1.0 (2026-11-10)
 Bump rationale: MINOR — Principle V routing guard materially expanded: states the invariant (no
   visit without an active consent), adds the combined consent-and-entry exception, and adds
@@ -132,7 +143,8 @@ This is a single-device, counter-only prototype with no authentication layer. Th
 constraints apply until a networked, multi-device architecture is formally adopted:
 
 - `localStorage` MUST NOT store passwords, payment card data, or any data beyond what the three
-  forms explicitly collect.
+  forms explicitly collect. Display preferences of the device (such as theme or menu state) are
+  allowed when they contain no personal data.
 - Personal data MUST NOT be transmitted to any third-party service without explicit, on-record
   ARCO+ consent from the data subject.
 - PDF exports containing personal data MUST be treated as sensitive documents; the app MUST NOT
@@ -178,4 +190,4 @@ the principle wins unless a formal amendment is ratified.
 no principle has been silently violated by accumulated incremental changes. The review MUST be
 documented as a comment on the relevant PR or in a brief changelog entry.
 
-**Version**: 1.1.0 | **Ratified**: 2026-07-04 | **Last Amended**: 2026-11-10
+**Version**: 1.1.1 | **Ratified**: 2026-07-04 | **Last Amended**: 2026-12-19

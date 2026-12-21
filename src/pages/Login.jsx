@@ -51,7 +51,7 @@ export default function Login() {
           <img
             src="/logo-full.jpg"
             alt="Mundo Mascotix"
-            className="h-16 rounded"
+            className="placa-logo h-16 rounded"
           />
           <div className="text-center">
             <h1 className="font-display text-2xl font-bold text-on-surface">

@@ -1,4 +1,5 @@
 // Piezas de UI compartidas, pensadas para uso táctil en tablet (diseño Stitch, spec 010).
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 
 export function Card({ title, subtitle, children, className = "" }) {
@@ -41,7 +42,7 @@ export function Field({ label, required, error, children }) {
 }
 
 export const inputCls =
-  "min-h-11 w-full rounded-lg border border-outline-variant bg-surface-white px-3 py-2 text-base text-on-surface focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200";
+  "min-h-11 w-full rounded-lg border border-outline bg-surface-white px-3 py-2 text-base text-on-surface focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-300";
 
 export function TextInput(props) {
   return <input className={inputCls} {...props} />;
@@ -259,5 +260,95 @@ export function Estado({ tipo, mensaje, onReintentar }) {
         </SecondaryButton>
       )}
     </div>
+  );
+}
+
+// Confirmación en un <dialog> nativo. `onConfirmar` puede ser asíncrona: si falla, el motivo se
+// muestra dentro y el diálogo sigue abierto; si termina bien, quien lo abre lo cierra.
+export function DialogoConfirmar({
+  titulo,
+  children,
+  confirmar,
+  peligro,
+  onConfirmar,
+  onCancelar,
+}) {
+  const dialogo = useRef(null);
+  const idTitulo = useId();
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState("");
+
+  // De layout, para cerrarlo antes de que salga del DOM: así el foco vuelve al botón que lo abrió.
+  useLayoutEffect(() => {
+    const d = dialogo.current;
+    d.showModal(); // el foco va al primer control: Cancelar
+    return () => d.close();
+  }, []);
+
+  // Al deshabilitarse los botones el foco se pierde; tras un fallo vuelve a Cancelar.
+  useEffect(() => {
+    if (error) dialogo.current.querySelector("button")?.focus();
+  }, [error]);
+
+  async function alConfirmar() {
+    setOcupado(true);
+    setError("");
+    try {
+      await onConfirmar();
+      setOcupado(false);
+    } catch (e) {
+      setError(e.message);
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialogo}
+      aria-labelledby={idTitulo}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!ocupado) onCancelar();
+      }}
+      onClose={() => {
+        // El navegador cierra igualmente con un segundo Escape seguido.
+        const d = dialogo.current;
+        if (!d || d.open) return;
+        if (ocupado) d.showModal();
+        else onCancelar();
+      }}
+      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl bg-surface-white p-6 text-on-surface shadow-xl backdrop:bg-on-surface/40"
+    >
+      <h2 id={idTitulo} className="mb-2 font-display text-xl font-semibold">
+        {titulo}
+      </h2>
+      <div className="mb-5 text-sm text-on-surface-variant">{children}</div>
+      {error && (
+        <div className="mb-4">
+          <Aviso tipo="error">{error}</Aviso>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <SecondaryButton
+          className="flex-1"
+          disabled={ocupado}
+          onClick={onCancelar}
+        >
+          Cancelar
+        </SecondaryButton>
+        <button
+          type="button"
+          disabled={ocupado}
+          onClick={alConfirmar}
+          className={`min-h-11 flex-1 rounded-lg px-5 py-2 text-base font-semibold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 ${
+            peligro
+              ? "bg-danger hover:opacity-90"
+              : "bg-brand-600 hover:bg-brand-700"
+          }`}
+        >
+          {ocupado ? "Un momento…" : confirmar}
+        </button>
+      </div>
+    </dialog>
   );
 }

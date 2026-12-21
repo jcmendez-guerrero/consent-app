@@ -110,7 +110,7 @@ export default function PetSchematic({
               setVista(v.id);
               setEditor(null);
             }}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+            className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition ${
               vista === v.id
                 ? "bg-brand-600 text-white"
                 : "bg-brand-100 text-brand-700 hover:bg-brand-200"
@@ -169,7 +169,7 @@ export default function PetSchematic({
                 fillOpacity={h ? 0.65 : ref ? 0.45 : 0}
                 stroke={
                   enEdicion
-                    ? "var(--color-brand-600)"
+                    ? "var(--text-color-brand-600)"
                     : h
                       ? colorSeveridad(h.severidad)
                       : "var(--color-brand-500)"
@@ -235,7 +235,7 @@ export default function PetSchematic({
               <button
                 type="button"
                 onClick={eliminar}
-                className="text-sm font-semibold text-danger hover:underline"
+                className="min-h-11 text-sm font-semibold text-danger hover:underline"
               >
                 Eliminar hallazgo
               </button>
@@ -249,17 +249,18 @@ export default function PetSchematic({
             }
             placeholder="Describe el hallazgo: nudos, herida, parásitos, bulto, irritación…"
             rows={2}
-            className="w-full rounded-lg border border-outline-variant bg-surface-white p-3 text-sm focus:border-brand-500 focus:outline-none"
+            className="w-full rounded-lg border border-outline bg-surface-white p-3 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-300"
           />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {SEVERIDADES.map((s) => (
               <button
                 key={s.id}
                 type="button"
+                aria-pressed={editor.severidad === s.id}
                 onClick={() => setEditor({ ...editor, severidad: s.id })}
-                className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition ${
                   editor.severidad === s.id
-                    ? "text-white shadow"
+                    ? "text-brand-900 shadow"
                     : "bg-surface-white text-on-surface border border-outline-variant"
                 }`}
                 style={editor.severidad === s.id ? { background: s.color } : {}}

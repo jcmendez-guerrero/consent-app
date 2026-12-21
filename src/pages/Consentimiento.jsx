@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useDirty } from "../contexts/DirtyContext";
 import {
   Link,
@@ -74,6 +74,12 @@ export default function Consentimiento() {
 
   // Al volver desde la confirmación para corregir datos, se reenvía el borrador.
   const borrador = useLocation().state;
+  const hayBorrador = !!borrador?.cliente;
+
+  // El borrador no está guardado en ningún sitio.
+  useEffect(() => {
+    if (hayBorrador) setDirty(true);
+  }, [hayBorrador, setDirty]);
 
   const [cliente, setCliente] = useState(
     borrador?.cliente ? { ...borrador.cliente } : { ...CLIENTE_VACIO },
@@ -461,7 +467,7 @@ export default function Consentimiento() {
             <select
               value={mascota.especie || "perro"}
               onChange={setM("especie")}
-              className="w-full rounded-xl border border-outline-variant bg-surface-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              className="w-full rounded-xl border border-outline bg-surface-white px-3 py-2.5 text-base focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-300"
             >
               {ESPECIES.map((e) => (
                 <option key={e} value={e}>

@@ -669,11 +669,13 @@ export default function Entrega() {
         title="Historial de Tratamientos"
         subtitle="Registra el servicio de entrega para que quede constancia en el historial de la mascota."
       >
-        <TratamientoEntry
-          mascotaId={actual.mascota.id}
-          visitaId={actual.visita.id}
-          fuente="entrega"
-        />
+        <div onChange={() => setDirty(true)}>
+          <TratamientoEntry
+            mascotaId={actual.mascota.id}
+            visitaId={actual.visita.id}
+            fuente="entrega"
+          />
+        </div>
       </Card>
 
       <Card

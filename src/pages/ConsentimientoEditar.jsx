@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useParams, Navigate } from "react-router-dom";
+import { useDirty } from "../contexts/DirtyContext";
 import {
   useDB,
   actualizarConsentimiento,
@@ -29,6 +30,7 @@ export default function ConsentimientoEditar() {
   const { id } = useParams();
   const navigate = useNavigate();
   const db = useDB();
+  const { setDirty } = useDirty();
 
   const consentimiento = db.consentimientos.find((c) => c.id === id);
   const mascota =
@@ -91,7 +93,13 @@ export default function ConsentimientoEditar() {
     (c) => c.obligatoria && respuestas[c.id] === "rechaza",
   );
 
+  const alCambiar = (guardarValor) => (valor) => {
+    setDirty(true);
+    guardarValor(valor);
+  };
+
   function toggleCondicion(c) {
+    setDirty(true);
     setCondicionesPreexistentes((prev) =>
       prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c],
     );
@@ -109,6 +117,7 @@ export default function ConsentimientoEditar() {
         autoriza_fotos: autorizaFotos,
         autoriza_comunicaciones: autorizaComunicaciones,
       });
+      setDirty(false);
       await pdfConsentimiento({
         cliente,
         mascota,
@@ -169,7 +178,7 @@ export default function ConsentimientoEditar() {
         <Field label="Otras condiciones / detalles">
           <TextInput
             value={condicionesOtras}
-            onChange={(e) => setCondicionesOtras(e.target.value)}
+            onChange={alCambiar((e) => setCondicionesOtras(e.target.value))}
             placeholder="Detalles adicionales"
           />
         </Field>
@@ -186,9 +195,9 @@ export default function ConsentimientoEditar() {
               titulo={c.titulo}
               texto={c.texto}
               value={respuestas[c.id] || null}
-              onChange={(v) =>
-                setRespuestas((prev) => ({ ...prev, [c.id]: v }))
-              }
+              onChange={alCambiar((v) =>
+                setRespuestas((prev) => ({ ...prev, [c.id]: v })),
+              )}
             />
           ))}
         </div>
@@ -209,14 +218,14 @@ export default function ConsentimientoEditar() {
             titulo={CLAUSULA_IMAGENES.titulo}
             texto={CLAUSULA_IMAGENES.texto}
             checked={autorizaFotos}
-            onChange={setAutorizaFotos}
+            onChange={alCambiar(setAutorizaFotos)}
             labelAcepto="Autorizo el uso de imágenes de mi mascota"
           />
           <CheckBlock
             titulo={CLAUSULA_COMUNICACIONES.titulo}
             texto={CLAUSULA_COMUNICACIONES.texto}
             checked={autorizaComunicaciones}
-            onChange={setAutorizaComunicaciones}
+            onChange={alCambiar(setAutorizaComunicaciones)}
             labelAcepto="Doy mi consentimiento expreso para recibir comunicaciones"
           />
         </div>
