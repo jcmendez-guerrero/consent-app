@@ -295,7 +295,6 @@ export default function BuscadorGlobal() {
         <DialogoConfirmar
           titulo="¿Salir sin guardar?"
           confirmar="Salir sin guardar"
-          peligro
           onConfirmar={() => ir(rutaPendiente)}
           onCancelar={() => setRutaPendiente(null)}
         >

@@ -22,6 +22,7 @@ import {
   RESUMEN_IMAGENES,
   clausulasTerminos,
 } from "../lib/legal";
+import { usePaginaAbierta } from "../lib/paginaAbierta";
 import { Card, PrimaryButton, Aviso, ActionBar } from "../components/ui";
 import BloqueAceptacion from "../components/BloqueAceptacion";
 
@@ -41,7 +42,7 @@ export default function ConsentimientoConfirmar() {
   const { state: draft } = useLocation();
   const { setDirty } = useDirty();
   const hayBorrador = !!draft?.mascota;
-  const abierta = useRef(false);
+  const abierta = usePaginaAbierta();
   const redireccion = useRef(undefined);
 
   // El borrador no está guardado en ningún sitio.
@@ -50,13 +51,7 @@ export default function ConsentimientoConfirmar() {
   }, [hayBorrador, setDirty]);
 
   // Al salir se cancela la redirección, para no sacar al personal de la pantalla que haya abierto.
-  useEffect(() => {
-    abierta.current = true;
-    return () => {
-      abierta.current = false;
-      clearTimeout(redireccion.current);
-    };
-  }, []);
+  useEffect(() => () => clearTimeout(redireccion.current), []);
 
   function redirigir(ruta, ms) {
     if (abierta.current)

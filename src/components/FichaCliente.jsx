@@ -7,9 +7,8 @@ import {
   eliminarCliente,
   exportarCliente,
   fetchConsentimiento,
-  getDB,
-  refetch,
 } from "../lib/store";
+import { ejecutarYComprobar } from "../lib/ejecutarYComprobar";
 import {
   CLAUSULAS_CONSENTIMIENTO,
   CLAUSULA_IMAGENES,
@@ -47,23 +46,6 @@ export function estadoConsentimiento(db, mascotaId) {
   else if (ultimo?.estado === "rechazado")
     texto = `Rechazado por el tutor el ${fmtFecha(ultimo.fecha)}`;
   return { vigente: null, tipo: "error", texto };
-}
-
-// Revocar y eliminar guardan y después recargan, así que un error no prueba que no se guardara:
-// se recarga una vez y se mira el resultado. Devuelve false si tampoco se puede comprobar.
-async function ejecutarYComprobar(accion, estaHecho) {
-  try {
-    await accion();
-    return true;
-  } catch (error) {
-    try {
-      await refetch();
-    } catch {
-      return false;
-    }
-    if (estaHecho(getDB())) return true;
-    throw error;
-  }
 }
 
 // Botón con su propio progreso y su error al lado; no se puede pulsar dos veces.
@@ -319,7 +301,6 @@ function ConsentimientoMascota({
         <DialogoConfirmar
           titulo={`¿Revocar el consentimiento de ${mascota.nombre}?`}
           confirmar="Revocar"
-          peligro
           onConfirmar={revocar}
           onCancelar={() => setRevocando(false)}
         >
@@ -473,7 +454,6 @@ function DatosPrivacidad({
         <DialogoConfirmar
           titulo={`¿Eliminar a ${cliente.nombre_apellidos}?`}
           confirmar="Eliminar todo"
-          peligro
           onConfirmar={eliminar}
           onCancelar={() => setEliminando(false)}
         >

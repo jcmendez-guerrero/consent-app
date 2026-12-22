@@ -97,6 +97,9 @@ the current code. "Verified" below means it was run or read in the code on this 
   its forms. Clearing it could lose text in another form without asking; an extra question is the lesser harm.
 - **Redirect timers**: `ConsentimientoConfirmar` changes page on a timer after saving. The timers must be cancelled when
   the page closes, or they would replace a record just opened through search.
+- **Slow saves** (found in review): a save that ends after staff have left its page must neither change page nor clear the
+  flag, which by then belong to another form. Pages check `usePaginaAbierta` first. `Entrega` is keyed by path, so each
+  visit gets its own page and nothing typed for one pet reaches the next.
 - **Order check**: the path-change reset must run before the new page sets its flag. Effects of siblings run in order, so
   the reset goes in `ScrollToTop`, which is rendered before `<Routes>`.
 - **Found while building**: the fields for adding a treatment in `Ingreso` and the treatment form in `Entrega` did not set

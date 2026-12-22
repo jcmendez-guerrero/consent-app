@@ -13,6 +13,7 @@ import {
   CONDICIONES_PREEXISTENTES_OPCIONES,
 } from "../lib/legal";
 import { pdfConsentimiento } from "../lib/pdf";
+import { usePaginaAbierta } from "../lib/paginaAbierta";
 import { fmtFecha } from "../lib/utils";
 import {
   Card,
@@ -31,6 +32,7 @@ export default function ConsentimientoEditar() {
   const navigate = useNavigate();
   const db = useDB();
   const { setDirty } = useDirty();
+  const abierta = usePaginaAbierta();
 
   const consentimiento = db.consentimientos.find((c) => c.id === id);
   const mascota =
@@ -117,7 +119,7 @@ export default function ConsentimientoEditar() {
         autoriza_fotos: autorizaFotos,
         autoriza_comunicaciones: autorizaComunicaciones,
       });
-      setDirty(false);
+      if (abierta.current) setDirty(false);
       await pdfConsentimiento({
         cliente,
         mascota,
@@ -134,7 +136,7 @@ export default function ConsentimientoEditar() {
         clausulaImagenes: CLAUSULA_IMAGENES,
         clausulaComunicaciones: CLAUSULA_COMUNICACIONES,
       });
-      navigate("/clientes");
+      if (abierta.current) navigate("/clientes");
     } catch (e) {
       setError("No se pudo guardar: " + (e.message || e));
     } finally {

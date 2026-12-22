@@ -42,6 +42,7 @@ export function buscar(db, consulta) {
   const trozos = variantes(consulta)
     .flatMap((v) => [v.entera, ...v.palabras])
     .filter((t) => t.length >= MINIMO);
+  if (!trozos.length) return [];
   return db.clientes.flatMap((cliente) => {
     const delCliente = camposCliente(cliente);
     const mascotas = db.mascotas.filter(

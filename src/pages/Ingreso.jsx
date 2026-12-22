@@ -30,6 +30,7 @@ import {
 } from "../lib/legal";
 import { hoyISO, horaAhora } from "../lib/utils";
 import { pdfVisita, pdfConsentimiento, pdfRegistroCombinado } from "../lib/pdf";
+import { usePaginaAbierta } from "../lib/paginaAbierta";
 import {
   Card,
   Field,
@@ -101,6 +102,7 @@ export default function Ingreso() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { setDirty } = useDirty();
+  const abierta = usePaginaAbierta();
   const location = useLocation();
 
   const pendiente = useMemo(
@@ -416,6 +418,7 @@ export default function Ingreso() {
           },
           clausulasIngreso: CLAUSULAS_INGRESO,
         });
+        if (!abierta.current) return;
         setDirty(false);
         navigate("/");
       }
@@ -481,6 +484,7 @@ export default function Ingreso() {
         condicionesPreexistentes: pendiente.condicionesPreexistentes,
         condicionesOtras: pendiente.condicionesOtras,
       });
+      if (!abierta.current) return;
       setDirty(false);
       navigate("/consentimiento/confirmar", {
         state: {
@@ -616,6 +620,7 @@ export default function Ingreso() {
         (e.message || e);
     }
 
+    if (!abierta.current) return;
     setDirty(false);
     if (r.resultado === "admitido" && !avisoPdf) {
       navigate("/");
@@ -784,6 +789,7 @@ export default function Ingreso() {
           },
           clausulasIngreso: CLAUSULAS_INGRESO,
         });
+        if (!abierta.current) return;
         setDirty(false);
         navigate("/");
       }

@@ -39,7 +39,6 @@ export default function LogoutButton() {
         <DialogoConfirmar
           titulo="¿Cerrar sesión?"
           confirmar="Cerrar sesión de todas formas"
-          peligro
           onConfirmar={doLogout}
           onCancelar={() => setShowConfirm(false)}
         >

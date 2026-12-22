@@ -355,18 +355,11 @@ export default function App() {
           }
         />
         <Route
-          path="/entrega"
+          path="/entrega/:visitaId?"
           element={
             <ProtectedRoute>
-              <Entrega />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/entrega/:visitaId"
-          element={
-            <ProtectedRoute>
-              <Entrega />
+              {/* Con key: lo escrito para una visita no pasa a la siguiente. */}
+              <Entrega key={pathname} />
             </ProtectedRoute>
           }
         />

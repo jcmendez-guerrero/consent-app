@@ -31,6 +31,7 @@ import {
   clausulasTerminos,
 } from "../lib/legal";
 import { pdfConsentimiento } from "../lib/pdf";
+import { usePaginaAbierta } from "../lib/paginaAbierta";
 import {
   Card,
   Field,
@@ -41,6 +42,7 @@ import {
   Estado,
   Badge,
   ActionBar,
+  inputCls,
 } from "../components/ui";
 import Icon from "../components/Icon";
 import BloqueAceptacion from "../components/BloqueAceptacion";
@@ -71,6 +73,7 @@ export default function Consentimiento() {
   const clienteIdParam = params.get("cliente");
   const mascotaIdParam = params.get("mascota");
   const { setDirty } = useDirty();
+  const abierta = usePaginaAbierta();
 
   // Al volver desde la confirmación para corregir datos, se reenvía el borrador.
   const borrador = useLocation().state;
@@ -226,6 +229,7 @@ export default function Consentimiento() {
         clausulaImagenes: CLAUSULA_IMAGENES,
         clausulaComunicaciones: CLAUSULA_COMUNICACIONES,
       });
+      if (!abierta.current) return;
       setDirty(false);
       navigate("/consentimiento/confirmar", {
         state: {
@@ -338,6 +342,7 @@ export default function Consentimiento() {
         clausulaComunicaciones: CLAUSULA_COMUNICACIONES,
       });
 
+      if (!abierta.current) return;
       setDirty(false);
       setMostrarModalFirma(false);
       if (estado === "aceptado") {
@@ -467,7 +472,7 @@ export default function Consentimiento() {
             <select
               value={mascota.especie || "perro"}
               onChange={setM("especie")}
-              className="w-full rounded-xl border border-outline bg-surface-white px-3 py-2.5 text-base focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-300"
+              className={inputCls}
             >
               {ESPECIES.map((e) => (
                 <option key={e} value={e}>

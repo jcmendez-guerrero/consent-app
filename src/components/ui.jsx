@@ -269,7 +269,6 @@ export function DialogoConfirmar({
   titulo,
   children,
   confirmar,
-  peligro,
   onConfirmar,
   onCancelar,
 }) {
@@ -340,11 +339,7 @@ export function DialogoConfirmar({
           type="button"
           disabled={ocupado}
           onClick={alConfirmar}
-          className={`min-h-11 flex-1 rounded-lg px-5 py-2 text-base font-semibold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 ${
-            peligro
-              ? "bg-danger hover:opacity-90"
-              : "bg-brand-600 hover:bg-brand-700"
-          }`}
+          className="min-h-11 flex-1 rounded-lg bg-danger px-5 py-2 text-base font-semibold text-white transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {ocupado ? "Un momento…" : confirmar}
         </button>

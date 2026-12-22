@@ -7,6 +7,7 @@ import {
   labelZona,
 } from "./dogViews";
 import { GENERIC_CUADRUPEDO, labelZonaGenerico } from "./genericViews";
+import { inputCls } from "./ui";
 
 function Shape({ def, ...props }) {
   if (def.tipo === "circle")
@@ -249,7 +250,7 @@ export default function PetSchematic({
             }
             placeholder="Describe el hallazgo: nudos, herida, parásitos, bulto, irritación…"
             rows={2}
-            className="w-full rounded-lg border border-outline bg-surface-white p-3 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-300"
+            className={inputCls}
           />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {SEVERIDADES.map((s) => (

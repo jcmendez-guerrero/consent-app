@@ -109,7 +109,7 @@ the dialog, which stays open.
 
 | Component | Props | Used by |
 |-----------|-------|---------|
-| `DialogoConfirmar` (new) | `titulo, children, confirmar, peligro, onConfirmar, onCancelar` | Logout, search, revoke, delete |
+| `DialogoConfirmar` (new) | `titulo, children, confirmar, onConfirmar, onCancelar` | Logout, search, revoke, delete |
 
 Focus starts on "Cancelar". Escape cancels.
 
