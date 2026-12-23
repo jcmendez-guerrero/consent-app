@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
+import { useDirty } from "../contexts/DirtyContext";
 import { useDB, useDBStatus, iniciarServicio } from "../lib/store";
 import { horaAhora } from "../lib/utils";
 import { Card, Aviso, Estado } from "../components/ui";
@@ -8,6 +9,7 @@ import CargosVisita from "../components/CargosVisita";
 export default function VisitaIncidencias() {
   const { visitaId } = useParams();
   const db = useDB();
+  const { setDirty } = useDirty();
 
   const [iniciando, setIniciando] = useState(false);
   const [error, setError] = useState("");
@@ -68,7 +70,9 @@ export default function VisitaIncidencias() {
             >
               ← Inicio
             </Link>
-            <span className="text-brand-300">/</span>
+            <span aria-hidden="true" className="text-on-surface-variant">
+              /
+            </span>
             <span className="text-sm text-on-surface-variant">
               Incidencias y cargos
             </span>
@@ -165,7 +169,10 @@ export default function VisitaIncidencias() {
           posible registrar recargos ni interrupciones para esta visita.
         </Aviso>
       ) : (
-        <CargosVisita visita={visita} />
+        // No se desmarca al guardar: hay varios formularios y otro puede seguir a medias.
+        <div onChange={() => setDirty(true)}>
+          <CargosVisita visita={visita} />
+        </div>
       )}
     </div>
   );
