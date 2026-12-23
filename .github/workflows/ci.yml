@@ -58,7 +58,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # Las pruebas no usan dependencias externas: basta el Node del runner.
+      # Algunas pruebas importan módulos que usan React.
+      - name: Instalar dependencias
+        run: npm ci --ignore-scripts
+
       - name: Ejecutar pruebas
         run: npm test
 

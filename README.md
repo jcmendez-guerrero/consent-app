@@ -16,7 +16,9 @@ formularios del flujo de peluquería:
 ## Stack
 
 - React 18 + Vite + Tailwind CSS 4 (paleta de marca Mundo Mascotix).
-- Persistencia en `localStorage` (prototipo de mostrador, un solo dispositivo).
+- Datos en PostgreSQL a través de la API Express. En `localStorage` solo quedan dos preferencias de
+  pantalla de cada dispositivo: el tema (`dermospa.tema`) y el menú lateral (`dermospa.menu`).
+- Buscador de clientes y mascotas en la barra superior; se abre también con ⌘K o Ctrl+K.
 - Firma manuscrita con `signature_pad`; PDFs con `jspdf`.
 - Cada firma guarda fecha/hora, versión y hash SHA-256 del texto legal aceptado (RGPD).
 - Derechos ARCO+: exportación JSON (portabilidad), supresión completa y revocación

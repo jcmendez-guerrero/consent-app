@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation, Navigate, Link } from "react-router-dom";
+import { useDirty } from "../contexts/DirtyContext";
 import {
   upsertCliente,
   upsertMascota,
@@ -21,6 +22,7 @@ import {
   RESUMEN_IMAGENES,
   clausulasTerminos,
 } from "../lib/legal";
+import { usePaginaAbierta } from "../lib/paginaAbierta";
 import { Card, PrimaryButton, Aviso, ActionBar } from "../components/ui";
 import BloqueAceptacion from "../components/BloqueAceptacion";
 
@@ -38,6 +40,27 @@ function Dato({ etiqueta, valor }) {
 export default function ConsentimientoConfirmar() {
   const navigate = useNavigate();
   const { state: draft } = useLocation();
+  const { setDirty } = useDirty();
+  const hayBorrador = !!draft?.mascota;
+  const abierta = usePaginaAbierta();
+  const redireccion = useRef(undefined);
+
+  // El borrador no está guardado en ningún sitio.
+  useEffect(() => {
+    if (hayBorrador) setDirty(true);
+  }, [hayBorrador, setDirty]);
+
+  // Al salir se cancela la redirección, para no sacar al personal de la pantalla que haya abierto.
+  useEffect(() => () => clearTimeout(redireccion.current), []);
+
+  function redirigir(ruta, ms) {
+    if (abierta.current)
+      redireccion.current = setTimeout(() => navigate(ruta), ms);
+  }
+
+  function marcarGuardado() {
+    if (abierta.current) setDirty(false);
+  }
 
   const [decisionTerminos, setDecisionTerminos] = useState(null); // 'acepta' | 'rechaza' | null
   const [decisionRgpd, setDecisionRgpd] = useState(null); // 'acepta' | 'rechaza' | null
@@ -82,9 +105,9 @@ export default function ConsentimientoConfirmar() {
   // Tras guardar: la pantalla a la que se vuelve depende de lo que quedó registrado.
   function redirigirTras({ estado, mascotaId, combinadoResultado }, ms) {
     if (combinadoResultado === "admitido") {
-      setTimeout(() => navigate("/"), ms);
+      redirigir("/", ms);
     } else if (!combinadoResultado && estado === "aceptado") {
-      setTimeout(() => navigate(`/ingreso?mascota=${mascotaId}`), ms);
+      redirigir(`/ingreso?mascota=${mascotaId}`, ms);
     }
   }
 
@@ -131,6 +154,7 @@ export default function ConsentimientoConfirmar() {
         legal_version: LEGAL_VERSION,
         legal_hashes: legalHashes,
       });
+      marcarGuardado();
 
       const estado =
         result.resultado === "consentimiento_rechazado"
@@ -227,6 +251,7 @@ export default function ConsentimientoConfirmar() {
       };
 
       const result = await guardarConsentimiento(consentimiento);
+      marcarGuardado();
 
       if (result.siweb360_candidates?.length > 0) {
         setSiwebModal({
@@ -241,7 +266,7 @@ export default function ConsentimientoConfirmar() {
 
       setGuardado({ estado, mascotaId });
       if (estado === "aceptado") {
-        setTimeout(() => navigate(`/ingreso?mascota=${mascotaId}`), 1200);
+        redirigir(`/ingreso?mascota=${mascotaId}`, 1200);
       }
     } catch (e) {
       console.error(e);

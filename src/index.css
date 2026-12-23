@@ -35,11 +35,74 @@
   --color-danger-subtle: #fdf2f2;
   --color-info: #016581;
   --color-info-subtle: #e5f4f7;
+
+  /* Tokens por propiedad: el tema oscuro cambia el texto y los bordes sin tocar los fondos
+     de botón del mismo color (spec 013, research R-01). */
+  --text-color-brand-600: var(--color-brand-600);
+  --text-color-brand-700: var(--color-brand-700);
+  --text-color-on-surface: var(--color-on-surface);
+  --text-color-success: var(--color-success);
+  --text-color-danger: var(--color-danger);
+  --border-color-brand-600: var(--color-brand-600);
+  --border-color-success: var(--color-success);
+  --border-color-danger: var(--color-danger);
+  --accent-color-brand-600: var(--color-brand-600);
+  --ring-color-brand-300: var(--color-brand-500); /* 3:1 sobre blanco */
+  --ring-color-brand-500: var(--color-brand-500);
+  --ring-color-danger: var(--color-danger);
+}
+
+[data-tema="oscuro"] {
+  color-scheme: dark;
+
+  --color-surface-ice: #00171d;
+  --color-surface-white: #042630;
+  --color-brand-50: #08303d;
+  --color-brand-100: #083642;
+  --color-brand-200: #0b404e;
+  --color-on-surface-variant: #9bb8c2;
+  --color-outline: #7e9da8;
+  --color-outline-variant: #13424f;
+  --color-success-subtle: #0d3326;
+  --color-warning: #fbbf24;
+  --color-warning-subtle: #38280b;
+  --color-danger-subtle: #3b1517;
+  --color-info: #5cc8e6;
+  --color-info-subtle: #08303d;
+  --text-color-brand-600: #4cc3e6;
+  --text-color-brand-700: #4cc3e6;
+  --text-color-on-surface: #e2f2f7;
+  --text-color-success: #4ade80;
+  --text-color-danger: #f87171;
+  --border-color-brand-600: #4cc3e6;
+  --border-color-success: #4ade80;
+  --border-color-danger: #f87171;
+  --accent-color-brand-600: #4cc3e6;
+  --ring-color-brand-300: var(--color-brand-300);
+  --ring-color-brand-500: var(--color-brand-300);
+  --ring-color-danger: #f87171;
+}
+
+/* Hueco entre el control y su anillo de foco: Tailwind lo pinta blanco y no lo hereda. */
+[data-tema="oscuro"] * {
+  --tw-ring-offset-color: var(--color-surface-white);
+}
+
+/* El logo es un JPG con fondo blanco: en oscuro va sobre una placa blanca (research R-13). */
+[data-tema="oscuro"] .placa-logo {
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.5rem;
+  background-color: #fff;
 }
 
 body {
   background-color: var(--color-surface-ice);
-  color: var(--color-on-surface);
+  color: var(--text-color-on-surface);
+}
+
+/* El color por defecto de Tailwind no llega a 4,5:1 en ninguno de los dos temas. */
+::placeholder {
+  color: var(--color-on-surface-variant);
 }
 
 /* Entrada del menú lateral en pantallas pequeñas (spec 010) */

@@ -665,12 +665,12 @@ export default function CargosVisita({ visita, onActualizado }) {
               </p>
             </div>
 
-            <label className="flex cursor-pointer items-start gap-2.5 text-xs font-semibold text-on-surface">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs font-semibold text-on-surface">
               <input
                 type="checkbox"
                 checked={intConfirmado}
                 onChange={(e) => setIntConfirmado(e.target.checked)}
-                className="mt-0.5 h-5 w-5 rounded accent-brand-600"
+                className="h-5 w-5 shrink-0 rounded accent-brand-600"
               />
               <span>
                 Confirmo la interrupción del servicio y el importe retenido de{" "}

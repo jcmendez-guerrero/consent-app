@@ -30,6 +30,7 @@ import {
 } from "../lib/legal";
 import { hoyISO, horaAhora } from "../lib/utils";
 import { pdfVisita, pdfConsentimiento, pdfRegistroCombinado } from "../lib/pdf";
+import { usePaginaAbierta } from "../lib/paginaAbierta";
 import {
   Card,
   Field,
@@ -101,12 +102,19 @@ export default function Ingreso() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { setDirty } = useDirty();
+  const abierta = usePaginaAbierta();
   const location = useLocation();
 
   const pendiente = useMemo(
     () => leerPendiente(location.state),
     [location.state],
   );
+
+  // El borrador no está guardado en ningún sitio.
+  useEffect(() => {
+    if (pendiente) setDirty(true);
+  }, [pendiente, setDirty]);
+
   const selPendiente = useMemo(
     () =>
       pendiente && {
@@ -410,6 +418,7 @@ export default function Ingreso() {
           },
           clausulasIngreso: CLAUSULAS_INGRESO,
         });
+        if (!abierta.current) return;
         setDirty(false);
         navigate("/");
       }
@@ -475,6 +484,7 @@ export default function Ingreso() {
         condicionesPreexistentes: pendiente.condicionesPreexistentes,
         condicionesOtras: pendiente.condicionesOtras,
       });
+      if (!abierta.current) return;
       setDirty(false);
       navigate("/consentimiento/confirmar", {
         state: {
@@ -610,6 +620,7 @@ export default function Ingreso() {
         (e.message || e);
     }
 
+    if (!abierta.current) return;
     setDirty(false);
     if (r.resultado === "admitido" && !avisoPdf) {
       navigate("/");
@@ -778,6 +789,7 @@ export default function Ingreso() {
           },
           clausulasIngreso: CLAUSULAS_INGRESO,
         });
+        if (!abierta.current) return;
         setDirty(false);
         navigate("/");
       }
@@ -985,7 +997,7 @@ export default function Ingreso() {
             </div>
 
             <div className="mt-4 rounded-xl border border-outline-variant bg-brand-50/50 p-4">
-              <label className="flex cursor-pointer items-start gap-3 text-sm font-semibold text-on-surface">
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold text-on-surface">
                 <input
                   type="checkbox"
                   checked={comportamientoDeclarado}
@@ -993,7 +1005,7 @@ export default function Ingreso() {
                     setDirty(true);
                     setComportamientoDeclarado(e.target.checked);
                   }}
-                  className="mt-0.5 h-6 w-6 rounded accent-brand-600"
+                  className="h-6 w-6 shrink-0 rounded accent-brand-600"
                 />
                 <span>
                   El tutor ha informado de comportamiento difícil o de una
@@ -1044,7 +1056,10 @@ export default function Ingreso() {
                 </div>
               )}
 
-              <div className="mt-3 rounded-xl border border-outline-variant bg-surface-white p-3">
+              <div
+                className="mt-3 rounded-xl border border-outline-variant bg-surface-white p-3"
+                onChange={() => setDirty(true)}
+              >
                 <p className="mb-2 text-xs font-bold text-brand-700">
                   Añadir tratamiento médico:
                 </p>
