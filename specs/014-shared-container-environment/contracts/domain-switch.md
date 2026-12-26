@@ -1,5 +1,9 @@
 # Contract: switch of the public address
 
+> **Outcome, 2026-12-26**: the owner changed the CNAME and asked for the old app, job, environment and subnet to be deleted
+> before the domain was bound to the new app. The way back to the old app no longer exists. What remains is steps 2 and 4, with
+> `--validation-method CNAME` (`DEPLOYMENT.md` 5.15). The rest of this file is the original plan.
+
 Run by the owner. The copy with real names is delivered outside the repository (FR-015).
 
 ## DNS records

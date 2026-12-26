@@ -15,6 +15,10 @@ over the DNS records and commands to move it in a window the owner chooses. Do n
 change the database, storage, key vault, network or shared environment, do not read or print secrets, and show a
 preview before any deployment."
 
+> **Outcome, 2026-12-26**: the owner changed the CNAME and asked for the old app, job, environment and subnet to be deleted
+> before the domain was bound to the new app. The way back to the old app no longer exists. This replaces FR-009, FR-010 and FR-012
+> where they rely on the old app. The release target is now the new app and job.
+
 ## Terms
 
 | Term | Meaning |

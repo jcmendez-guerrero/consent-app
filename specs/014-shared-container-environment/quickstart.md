@@ -13,7 +13,7 @@ in (see [contracts/deployment-template.md](contracts/deployment-template.md)). N
 | V6 | The three form flows, consent guard, PDF and signature on the counter device | As on the old app; first page load under 2 s. The CRM contact agreed with the owner is used, or the created one is removed |
 | V7 | From inside the new app, write a labelled test file with the app's storage client, read it back, compare SHA-256 and delete it. Upload a PDF through the form in V6 | Same hash; nothing left |
 | V8 | Start the new job (`migrate.js`); delete the test clients in the app; list their document folders from the container | Job `Succeeded`, all "ya aplicada"; no records or documents left |
-| V9 | Merge with the `DEPLOY_*` secrets set to the old names | Release updates the old app; the new app is untouched; the public address gives 401 |
+| V9 | Merge with the `DEPLOY_*` secrets set to the new names | Release updates the new app and job; without a session the new app gives 401 |
 
 After V2, V3 and V8, the public address must still give 401 on `/api/clientes` (SC-003). Merges stay paused from V1 to V8;
 if one is unavoidable, set the new app to the old app's image and repeat V4.

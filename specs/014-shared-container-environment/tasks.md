@@ -46,9 +46,9 @@ name in versioned files; delete nothing old. **OWNER** marks a point that needs 
 - [X] T012 [US1] V5, **OWNER** signs in: create the labelled client with the terms rejected, reload it, read it from the old app too and check that no CRM contact was created
 - [X] T013 [US1] V7: from inside the new app, with `server/lib/blobClient.js`, write a labelled test file, read it back, compare SHA-256 and delete it; this confirms the private storage route (FR-006). Uploading through the app's own form is part of T014, because "Subir en papel" needs an accepted consent
 - [ ] T014 [US1] V6, **OWNER** on the counter device: before starting, name the CRM test contact to use or agree to remove the created one; then run the three form flows, upload a small PDF to the accepted consent, consent guard, PDF and signature on the new app and check that the first page load takes under 2 s, as in `specs/014-shared-container-environment/quickstart.md`
-- [ ] T015 [US1] V8: with no release in progress, start the new job with `server/db/migrate.js`, expect `Succeeded` and nothing applied; delete the test clients in the app and check that no records, documents or CRM contacts remain and that the public address still gives 401; merges can resume
+- [ ] T015 [US1] V8: with no release in progress, start the new job with `server/db/migrate.js`, expect `Succeeded` and nothing applied; delete the test clients in the app and check that no records, documents or CRM contacts remain and that the new app still gives 401; the merge of T025 can go ahead
 
-**Checkpoint**: the new app is verified; the public address still serves the old app.
+**Checkpoint**: the new app is verified.
 
 ---
 
@@ -82,8 +82,8 @@ name in versioned files; delete nothing old. **OWNER** marks a point that needs 
 
 - [X] T022 Update section 5 of `DEPLOYMENT.md`: deploy with `infra/consent-app.bicep` into the existing environment; remove the commands that create the environment and subnet (5.1, 5.2, 5.6, 5.8); correct the release identity and its roles (5.14); document the release target
 - [X] T023 Run `npm test`, search the diff for real names, identifiers and addresses that are new to the repository, and run `/security-review` on the branch
-- [ ] T024 **OWNER**: approve the commit and pull request with `infra/consent-app.bicep`, `.github/workflows/ci.yml`, `DEPLOYMENT.md` and `specs/`; check that Super-linter passes
-- [ ] T025 V9, after the **OWNER** merges: the release from `.github/workflows/ci.yml` updates the old app, leaves the new one untouched and the public address gives 401
+- [X] T024 **OWNER**: approve the commit and pull request with `infra/consent-app.bicep`, `.github/workflows/ci.yml`, `DEPLOYMENT.md` and `specs/`; check that Super-linter passes
+- [ ] T025 V9, after the **OWNER** merges: the release from `.github/workflows/ci.yml` updates the new app and job, and the new app gives 401 without a session
 - [ ] T026 Final report (FR-016): what changed, what could not be verified, and `local/domain-switch.md`; remind the owner to keep a copy of `local/`
 
 ---
@@ -94,8 +94,8 @@ name in versioned files; delete nothing old. **OWNER** marks a point that needs 
 - **US2**: T016 can start at any time; T017 needs T001 and the new app's address (T010).
 - **US3**: T018-T021 do not depend on US1. T021 must be done before the merge.
 - T022 follows T016 because both edit `DEPLOYMENT.md`. T023-T026 come last, in order.
-- The switch itself is not a task here: the owner runs it after T026. Its first step tests a release to the new app before
-  any DNS change.
+- The switch itself is not a task here. The owner changed the CNAME and removed the old deployment on 2026-12-26; binding
+  the domain is described in `DEPLOYMENT.md` 5.15.
 
 ## Parallel Opportunities
 

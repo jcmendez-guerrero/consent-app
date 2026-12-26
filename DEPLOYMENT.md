@@ -243,8 +243,7 @@ fuera del repositorio; todos los valores se pueden volver a leer en Azure.
 
 Debe definir `AZURE_CONFIG_DIR`, `SUB`, `RG` (recursos de la app), `LOC`, `RGPG` y `PG` (servidor PostgreSQL compartido),
 `SA` (storage), `ACR` (registro), `APP_ID` y `JOB_ID` (identidades), `RGENV`, `ENV` y `ENV_ID` (entorno compartido), `APP`,
-`JOB` y `APP_FQDN` (instalación nueva), `OLD_APP` y `OLD_JOB` (la anterior), `DOMAIN` y `CLIENT_ID` (registro de inicio de
-sesión).
+`JOB` y `APP_FQDN` (la app y el job), `DOMAIN` y `CLIENT_ID` (registro de inicio de sesión).
 
 ```bash
 . local/names.env
@@ -452,7 +451,7 @@ az rest --method get --query properties \
 curl -s -o /dev/null -w '%{http_code}\n' https://$APP_FQDN/api/clientes   # 401
 ```
 
-El secreto de la app anterior (`container-apps-neu`) caduca el 2027-12-13. La asignación obligatoria de usuarios vive en la
+El secreto de la app caduca el 2027-12-26: crea otro antes, o nadie podrá entrar. La asignación obligatoria de usuarios vive en la
 aplicación empresarial y vale para todas las direcciones (sección 1.6). Comprobación: quickstart S11 (T079).
 
 ### 5.10 Copia y verificación (T081 y el corte)
@@ -468,7 +467,6 @@ Desde la spec 012 esto lo hace solo el job `desplegar` al fusionar en `main` (5.
 publicar a mano o volver atrás.
 
 ```bash
-APP=$OLD_APP JOB=$OLD_JOB          # la app en servicio; quita esta línea tras el cambio de dominio (5.15)
 TAG=$(git rev-parse --short HEAD)
 az acr build --registry $ACR --image consent-app:$TAG .
 IMAGE=$ACR_LS/consent-app:$TAG
@@ -550,8 +548,8 @@ gh variable set AZURE_SUBSCRIPTION_ID --body "$(az account show --query id -o ts
 
 gh secret set DEPLOY_RG --body "$RG"
 gh secret set DEPLOY_ACR --body "$ACR"
-gh secret set DEPLOY_APP --body "$OLD_APP"   # tras el cambio de dominio (5.15), $APP
-gh secret set DEPLOY_JOB --body "$OLD_JOB"   # tras el cambio de dominio (5.15), $JOB
+gh secret set DEPLOY_APP --body "$APP"
+gh secret set DEPLOY_JOB --body "$JOB"
 ```
 
 `DEPLOY_APP` y `DEPLOY_JOB` se cambian siempre juntos y sin ningún `desplegar` en marcha.
@@ -564,20 +562,20 @@ gh secret set DEPLOY_JOB --body "$OLD_JOB"   # tras el cambio de dominio (5.15),
   (`az containerapp logs show`) y corrige con un PR nuevo.
 - `revertir falló: seguir 5.11`: vuelve a la etiqueta anterior a mano con 5.11.
 
-### 5.15 Cambio de dominio al entorno compartido (spec 014)
+### 5.15 Dominio en la app nueva y retirada (spec 014)
 
-Lo ejecuta el propietario en una ventana tranquila. Pasos, comprobaciones y punto de parada:
-`specs/014-shared-container-environment/contracts/domain-switch.md`; la copia con los valores reales está en
-`local/domain-switch.md`. En resumen:
+El 2026-12-26 el propietario apuntó el CNAME a la app nueva y pidió eliminar la app anterior, su job, su entorno y su subred.
+**No se puede volver a la app anterior**: si una versión falla, se vuelve a la imagen previa con 5.11.
 
-1. Sin fusiones en marcha, apunta `DEPLOY_APP` y `DEPLOY_JOB` a la app nueva y repite el último despliegue de `main`.
-2. Añade el dominio a la app nueva y pide el certificado en el entorno compartido, antes de tocar el CNAME.
-3. Enlaza el certificado y compruébalo con `curl --resolve`.
-4. Cambia el CNAME. El TXT `asuid` no cambia.
+El dominio solo responde cuando está añadido a la app nueva y tiene certificado. El TXT `asuid` no cambia:
 
-**Vuelta atrás**: CNAME a la app anterior, los dos secretos a los nombres anteriores y, si hubo una versión nueva entre medias,
-esa misma imagen en la app anterior.
+```bash
+az containerapp hostname add -g $RG -n $APP --hostname $DOMAIN
+az containerapp hostname bind -g $RG -n $APP --hostname $DOMAIN --environment $ENV_ID --validation-method CNAME
+curl -sS -o /dev/null -w '%{http_code}\n' https://$DOMAIN/api/clientes   # 401, sin error de certificado
+```
 
-**Retirada**, al menos 7 días después y recurso a recurso: app anterior, job anterior, su entorno (con el certificado), su
-subred, y su URI de redirección y secreto en el registro de inicio de sesión. Se conservan las dos identidades y la storage
-con su endpoint privado.
+Mientras tanto, la app se usa en `https://$APP_FQDN`.
+
+**Queda por retirar**, con el dominio ya funcionando: la URI de redirección y el secreto (`container-apps-neu`) de la app
+anterior en el registro de inicio de sesión. Se conservan las dos identidades y la storage con su endpoint privado.
