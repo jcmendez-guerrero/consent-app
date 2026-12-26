@@ -106,7 +106,7 @@ jobs:
           SAVE_SUPER_LINTER_SUMMARY: true
 
   # Publica en producción cada commit de main que pasa las pruebas y el linting (spec 012, DEPLOYMENT.md 5.14).
-  # Entra en Azure por OIDC: no hay secretos, solo los identificadores de vars.AZURE_*.
+  # Entra en Azure por OIDC, con los identificadores de vars.AZURE_*. El destino son los secretos DEPLOY_* (spec 014).
   desplegar:
     name: Despliegue en Azure
     needs: [pruebas, linting]
@@ -117,12 +117,23 @@ jobs:
       contents: read
       id-token: write
     env:
-      RG: azu-rg-app-consent-np-01
-      ACR: azuacrsharedmaxnp01
-      APP: azu-ca-consent-np-01
-      JOB: azu-caj-consent-ops-np-01
+      # Secretos solo para que GitHub oculte los nombres: los registros de un repositorio público son públicos.
+      RG: ${{ secrets.DEPLOY_RG }}
+      ACR: ${{ secrets.DEPLOY_ACR }}
+      APP: ${{ secrets.DEPLOY_APP }}
+      JOB: ${{ secrets.DEPLOY_JOB }}
       REPO: consent-app
     steps:
+      - name: Comprobar el destino
+        run: |
+          for V in RG ACR APP JOB; do
+            if [[ -z "${!V}" ]]; then
+              echo "::error::Falta el secreto DEPLOY_$V del repositorio (DEPLOYMENT.md 5.14)."
+              FALTA=1
+            fi
+          done
+          [[ -z "${FALTA:-}" ]]
+
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
