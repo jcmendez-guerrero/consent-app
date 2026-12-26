@@ -238,24 +238,18 @@ antes el `AZURE_CONFIG_DIR` de la del tenant de la app.
 
 ### 5.1 Nombres
 
+El repositorio es público: los nombres reales se cargan de `local/names.env`, que git ignora (spec 014). Guarda una copia
+fuera del repositorio; todos los valores se pueden volver a leer en Azure.
+
+Debe definir `AZURE_CONFIG_DIR`, `SUB`, `RG` (recursos de la app), `LOC`, `RGPG` y `PG` (servidor PostgreSQL compartido),
+`SA` (storage), `ACR` (registro), `APP_ID` y `JOB_ID` (identidades), `RGENV`, `ENV` y `ENV_ID` (entorno compartido), `APP`,
+`JOB` y `APP_FQDN` (instalación nueva), `OLD_APP` y `OLD_JOB` (la anterior), `DOMAIN` y `CLIENT_ID` (registro de inicio de
+sesión).
+
 ```bash
-RG=azu-rg-app-consent-np-01             # recursos nuevos
-LOC=northeurope
-RGNET=azu-rg-vnet-np-01
-VNET=azu-vnet-np-02                     # North Europe, emparejada con azu-vnet-np-01
-SNET_CAE=azu-snet-consent-aca-np-01     # 10.0.131.0/27, delegada a Microsoft.App/environments
-RGPG=azu-rg-presvetcheck-np-01
-PG=azu-psql-flex-neu-np-01              # compartido (bases mmx y mmi); endpoint privado en la VNet
+. local/names.env
 PGHOST=$PG.postgres.database.azure.com
-PGDB=consent_ensayo                     # ensayo; en el corte, consent
-SA=azusaconsentnpneu01                  # endpoint privado en la subred default; contenedor consentimientos
-LAW=azu-law-consent-neu-np-01
-ENV=azu-cae-consent-neu-np-01
-ACR=azuacrsharedmaxnp01                 # compartido (azu-rg-shared-np-01); repositorio consent-app
-APP=azu-ca-consent-np-01
-JOB=azu-caj-consent-ops-np-01           # menos de 32 caracteres
-APP_ID=azu-umi-consent-app-neu-np-01    # nueva, en $RG: azu-umi-consent-kv-np-01 está aislada en Spain Central
-JOB_ID=azu-umi-consent-ops-np-01        # nueva, en $RG
+PGDB=consent                            # consent_ensayo para ensayos
 
 # El registro usa un nombre de servidor con sufijo, no <nombre>.azurecr.io
 ACR_LS=$(az acr show --name $ACR --query loginServer -o tsv)
@@ -265,24 +259,14 @@ JOB_ID_RES=$(az identity show -g $RG -n $JOB_ID --query id -o tsv)
 JOB_ID_CLIENT=$(az identity show -g $RG -n $JOB_ID --query clientId -o tsv)
 ```
 
-### 5.2 Red, registros, entorno e identidad del job (T075, T076; hecho el 2026-12-13)
+### 5.2 Identidades y storage (T075, T076; hecho el 2026-12-13)
 
-Queda como referencia, por si hubiera que rehacerlo.
+Queda como referencia, por si hubiera que rehacerlo. La app no crea entorno ni subred: usa el entorno compartido, que se
+mantiene fuera de este repositorio (spec 014).
 
 ```bash
-az network vnet subnet create --resource-group $RGNET --vnet-name $VNET --name $SNET_CAE \
-  --address-prefixes 10.0.131.0/27 --delegations Microsoft.App/environments
-az monitor log-analytics workspace create -g $RG -n $LAW -l $LOC --retention-time 30
 az identity create -g $RG -n $JOB_ID -l $LOC
 az identity create -g $RG -n $APP_ID -l $LOC
-
-LAW_CID=$(az monitor log-analytics workspace show -g $RG -n $LAW --query customerId -o tsv)
-LAW_KEY=$(az monitor log-analytics workspace get-shared-keys -g $RG -n $LAW --query primarySharedKey -o tsv)
-az containerapp env create --resource-group $RG --name $ENV --location $LOC --enable-workload-profiles \
-  --infrastructure-subnet-resource-id \
-    "$(az network vnet subnet show -g $RGNET --vnet-name $VNET -n $SNET_CAE --query id -o tsv)" \
-  --logs-destination log-analytics --logs-workspace-id $LAW_CID --logs-workspace-key "$LAW_KEY"
-unset LAW_KEY
 
 ACR_RES=$(az acr show --name $ACR --query id -o tsv)
 SA_RES=$(az storage account show --name $SA --query id -o tsv)
@@ -375,16 +359,9 @@ IMAGE=$ACR_LS/consent-app:$TAG
 
 Corre dentro de la red con la misma imagen: migraciones, copia y verificación.
 
-```bash
-az containerapp job create --resource-group $RG --name $JOB --environment $ENV \
-  --trigger-type Manual --parallelism 1 --replica-retry-limit 0 --replica-timeout 1800 \
-  --image $IMAGE --registry-server $ACR_LS --registry-identity $JOB_ID_RES \
-  --mi-user-assigned $JOB_ID_RES --cpu 0.5 --memory 1.0Gi \
-  --command node --args server/db/migrate.js \
-  --env-vars PG_HOST=$PGHOST PG_DATABASE=$PGDB PG_USER=$JOB_ID AZURE_CLIENT_ID=$JOB_ID_CLIENT \
-    TARGET_HOST_ALLOW=$PGHOST REPORT_DIR=/tmp/migration-reports \
-    SRC_SQL_SERVER=azusqlsappconsentnp01.database.windows.net SRC_SQL_DATABASE=azu-sql-consent-app-01
+El job se crea con la plantilla de 5.8.
 
+```bash
 # Cada ejecución: fija el comando y lánzalo (sin sobrescribir nada en el arranque).
 job_run() {
   az containerapp job update --resource-group $RG --name $JOB --image $IMAGE \
@@ -435,80 +412,48 @@ az rest --method post \
   --url "https://management.azure.com$DB_RES/encryptionProtector/current/revalidate?api-version=2023-08-01-preview"
 ```
 
-### 5.8 Container app (T078; hecha el 2026-12-13 con la imagen `a51e9e9` y `PG_DATABASE=consent_ensayo`)
+### 5.8 Crear la app y el job en el entorno compartido (spec 014)
 
-Valores que se copian de la web app (sin mostrarlos en pantalla):
+`infra/consent-app.bicep` crea la app, sus reglas de inicio de sesión y el job. Se lanza **una sola vez** por instalación:
+repetirla sobre una app en servicio la dejaría privada, cambiaría su imagen y exigiría otro secreto. Los valores van en
+`local/consent-app.bicepparam`, copiados de la instalación en servicio; no contiene secretos.
 
 ```bash
-OLD=dermospa-mundo-mascotix
-BLOB_CONTAINER=$(az webapp config appsettings list -n $OLD -g $RG \
-  --query "[?name=='BLOB_CONTAINER_NAME'].value" -o tsv)
-# En la web app es una referencia a Key Vault (VaultName=azukvappmascotix01;
-# SecretName=azu-siweb-prod-api-key-01): se reutiliza el mismo secreto, no su valor.
-SIWEB_URI=https://azukvappmascotix01.vault.azure.net/secrets/azu-siweb-prod-api-key-01
+# Vista previa: 3 creaciones y ningún cambio ni borrado. Con cualquier otra cosa, no sigas.
+AUTH_CLIENT_SECRET=vista-previa az deployment group what-if -g $RG --parameters local/consent-app.bicepparam
 
-az containerapp create --resource-group $RG --name $APP --environment $ENV \
-  --image $IMAGE --registry-server $ACR_LS --registry-identity $APP_ID_RES \
-  --user-assigned $APP_ID_RES \
-  --ingress external --target-port 8080 \
-  --revisions-mode single --min-replicas 1 --max-replicas 1 --cpu 0.5 --memory 1.0Gi \
-  --secrets "siweb360-api-key=keyvaultref:$SIWEB_URI,identityref:$APP_ID_RES" \
-  --env-vars PG_HOST=$PGHOST PG_DATABASE=$PGDB PG_USER=$APP_ID \
-    AZURE_CLIENT_ID=$APP_ID_CLIENT MANAGED_IDENTITY_CLIENT_ID=$APP_ID_CLIENT BLOB_ACCOUNT_NAME=$SA \
-    BLOB_CONTAINER_NAME=${BLOB_CONTAINER:-consentimientos} SIWEB360_API_KEY=secretref:siweb360-api-key # gitleaks:allow (nombre del secreto, no su valor)
+# URI de redirección nueva. La orden sustituye la lista entera: sin las actuales, nadie podría entrar en producción
+URIS=$(az ad app show --id $CLIENT_ID --query "web.redirectUris" -o tsv) && [ -n "$URIS" ] &&
+  az ad app update --id $CLIENT_ID --web-redirect-uris $URIS https://$APP_FQDN/.auth/login/aad/callback
 
-APP_FQDN=$(az containerapp show -g $RG -n $APP --query properties.configuration.ingress.fqdn -o tsv)
+# Secreto propio de esta app, sin mostrarlo; anota su caducidad (un año)
+AUTH_CLIENT_SECRET=$(az ad app credential reset --id $CLIENT_ID --append --display-name $APP \
+  --years 1 --query password -o tsv) && [ -n "$AUTH_CLIENT_SECRET" ] && export AUTH_CLIENT_SECRET &&
+  az deployment group create -g $RG --name consent-app --parameters local/consent-app.bicepparam \
+    --query properties.provisioningState -o tsv
+unset AUTH_CLIENT_SECRET
 ```
 
-Si la web app no tiene `SIWEB360_API_KEY`, quita el secreto y esa variable. Ninguna variable lleva
-contraseñas de base de datos (FR-008).
+La app nace **privada**: el servidor confía en que la plataforma exige la sesión, y las reglas se aplican después de crearla.
+Ábrela solo cuando sus reglas (5.9) sean las esperadas:
+
+```bash
+az containerapp ingress update -g $RG -n $APP --type external
+```
 
 ### 5.9 Inicio de sesión (T078)
 
-Primero, lo que hay hoy (`unauthenticatedClientAction`, `excludedPaths`, `clientId`, `issuer`,
-`allowedAudiences`). Leído el 2026-12-13: `RedirectToLoginPage`, sin rutas excluidas, audiencia
-`api://<clientId>` y el mismo registro como única aplicación cliente permitida:
+Lo configura la plantilla de 5.8: Microsoft Entra ID, sesión obligatoria sin rutas excluidas (`RedirectToLoginPage`),
+audiencia `api://<clientId>` y el mismo registro como única aplicación cliente permitida. Comprobación:
 
 ```bash
-az webapp auth show --name dermospa-mundo-mascotix --resource-group $RG
+az rest --method get --query properties \
+  --url "https://management.azure.com/subscriptions/$SUB/resourceGroups/$RG/providers/Microsoft.App/containerApps/$APP/authConfigs/current?api-version=2024-03-01"
+curl -s -o /dev/null -w '%{http_code}\n' https://$APP_FQDN/api/clientes   # 401
 ```
 
-Después, lo mismo en la container app:
-
-```bash
-CLIENT_ID=<clientId del registro de aplicación, de az webapp auth show>
-ISSUER=https://sts.windows.net/$(az account show --query tenantId -o tsv)/v2.0
-
-# URI de redirección nueva, conservando las actuales
-URIS=$(az ad app show --id $CLIENT_ID --query "web.redirectUris" -o tsv)
-az ad app update --id $CLIENT_ID --web-redirect-uris $URIS https://$APP_FQDN/.auth/login/aad/callback
-
-# Secreto propio de Container Apps; anota su caducidad. Se guarda como secreto, no como variable.
-SECRETO=$(az ad app credential reset --id $CLIENT_ID --append --display-name container-apps \
-  --years 1 --query password -o tsv)
-az containerapp auth microsoft update --resource-group $RG --name $APP \
-  --client-id $CLIENT_ID --client-secret "$SECRETO" --issuer $ISSUER --yes
-unset SECRETO
-
-# La misma acción que la web app y sin rutas excluidas
-az containerapp auth update --resource-group $RG --name $APP --enabled true \
-  --action RedirectToLoginPage --redirect-provider azureactivedirectory
-
-# Audiencia y única aplicación cliente permitida, como en la web app (la CLI no tiene opción para la segunda)
-U="https://management.azure.com$(az containerapp show -g $RG -n $APP --query id -o tsv)/authConfigs/current?api-version=2024-03-01"
-az rest --method get --url "$U" | python3 -c '
-import json, sys
-d = json.load(sys.stdin); a = d["properties"]["identityProviders"]["azureActiveDirectory"]
-a.setdefault("validation", {})["defaultAuthorizationPolicy"] = {"allowedApplications": ["'$CLIENT_ID'"]}
-print(json.dumps({"properties": d["properties"]}))' > /tmp/auth.json
-az rest --method put --url "$U" --body @/tmp/auth.json && rm /tmp/auth.json
-```
-
-Hecho el 2026-12-13 (secreto `container-apps-neu`, caduca el 2027-12-13). Sin sesión, `/` redirige al
-login de Microsoft y `/api/clientes` devuelve 401, igual que la web app.
-
-La asignación obligatoria de usuarios vive en la aplicación empresarial y vale para las dos direcciones
-(sección 1.6). Comprobación: quickstart S11 (T079).
+El secreto de la app anterior (`container-apps-neu`) caduca el 2027-12-13. La asignación obligatoria de usuarios vive en la
+aplicación empresarial y vale para todas las direcciones (sección 1.6). Comprobación: quickstart S11 (T079).
 
 ### 5.10 Copia y verificación (T081 y el corte)
 
@@ -523,6 +468,7 @@ Desde la spec 012 esto lo hace solo el job `desplegar` al fusionar en `main` (5.
 publicar a mano o volver atrás.
 
 ```bash
+APP=$OLD_APP JOB=$OLD_JOB          # la app en servicio; quita esta línea tras el cambio de dominio (5.15)
 TAG=$(git rev-parse --short HEAD)
 az acr build --registry $ACR --image consent-app:$TAG .
 IMAGE=$ACR_LS/consent-app:$TAG
@@ -587,44 +533,28 @@ No uses `job_run` (5.6) mientras haya un `desplegar` en marcha: los dos cambian 
 
 #### Preparación (una sola vez, con sesión de administrador)
 
-GitHub entra en Azure con OIDC: no hay contraseñas ni claves guardadas. La identidad solo acepta tokens de
-ejecuciones de `main` de este repositorio. No tiene permisos directos sobre la base de datos, pero decide qué
-ejecutan la app y el job de operaciones (que entra como propietario de la base): quien pueda fusionar en `main`
-puede llegar a los datos. Con las variables de 5.1:
+GitHub entra en Azure con OIDC: no hay contraseñas ni claves guardadas. La identidad es un registro de aplicación
+compartido con otros proyectos, con una credencial federada que solo acepta ejecuciones de `main` de este repositorio. No
+tiene permisos directos sobre la base de datos, pero decide qué ejecutan la app y el job de operaciones (que entra como
+propietario de la base): quien pueda fusionar en `main` puede llegar a los datos. Necesita subir imágenes al registro,
+lanzar sus tareas, y modificar la app, el job y sus identidades.
+
+El destino son cuatro secretos del repositorio. No son credenciales: son secretos para que GitHub oculte los nombres en los
+registros, que son públicos. Si falta alguno, el despliegue se detiene antes de entrar en Azure. Las ejecuciones que inicia
+Dependabot no los reciben y se detienen igual.
 
 ```bash
-DEPLOY_ID=azu-umi-consent-deploy-np-01
-az identity create -g $RG -n $DEPLOY_ID -l $LOC
-az identity federated-credential create -g $RG --identity-name $DEPLOY_ID --name github-main \
-  --issuer https://token.actions.githubusercontent.com \
-  --subject repo:jcmendez-guerrero/consent-app:ref:refs/heads/main \
-  --audiences api://AzureADTokenExchange
-
-DEPLOY_OBJ=$(az identity show -g $RG -n $DEPLOY_ID --query principalId -o tsv)
-ACR_RES=$(az acr show --name $ACR --query id -o tsv)
-APP_RES=$(az containerapp show -g $RG -n $APP --query id -o tsv)
-JOB_RES=$(az containerapp job show -g $RG -n $JOB --query id -o tsv)
-asignar() {
-  az role assignment create --assignee-object-id $DEPLOY_OBJ --assignee-principal-type ServicePrincipal \
-    --role "$1" --scope "$2" -o none
-}
-asignar "Container Registry Tasks Contributor" $ACR_RES   # az acr build
-asignar AcrPush $ACR_RES                                  # la tarea sube la imagen
-asignar Contributor $APP_RES                              # solo la container app
-asignar Contributor $JOB_RES                              # solo el job de operaciones
-asignar "Managed Identity Operator" $APP_ID_RES           # Azure revalida las identidades en cada update
-asignar "Managed Identity Operator" $JOB_ID_RES
-
-# Identificadores, no secretos: van como variables del repositorio
-gh variable set AZURE_CLIENT_ID --body "$(az identity show -g $RG -n $DEPLOY_ID --query clientId -o tsv)"
+gh variable set AZURE_CLIENT_ID --body "<clientId del registro de aplicación>"
 gh variable set AZURE_TENANT_ID --body "$(az account show --query tenantId -o tsv)"
 gh variable set AZURE_SUBSCRIPTION_ID --body "$(az account show --query id -o tsv)"
+
+gh secret set DEPLOY_RG --body "$RG"
+gh secret set DEPLOY_ACR --body "$ACR"
+gh secret set DEPLOY_APP --body "$OLD_APP"   # tras el cambio de dominio (5.15), $APP
+gh secret set DEPLOY_JOB --body "$OLD_JOB"   # tras el cambio de dominio (5.15), $JOB
 ```
 
-Por comprobar al hacerlo (research R-03 de la spec 012): si el registro usa permisos ABAC por repositorio,
-cambia `AcrPush` por `Container Registry Repository Writer` sobre el repositorio `consent-app`; si la
-primera ejecución actualiza la app y el job sin `Managed Identity Operator`, quita esas dos asignaciones.
-Comprobación: quickstart V1 de la spec 012. Anota aquí la fecha y lo que hubo que cambiar.
+`DEPLOY_APP` y `DEPLOY_JOB` se cambian siempre juntos y sin ningún `desplegar` en marcha.
 
 #### Si falla
 
@@ -633,3 +563,21 @@ Comprobación: quickstart V1 de la spec 012. Anota aquí la fecha y lo que hubo 
 - `revertido`: producción vuelve a tener la imagen anterior. Mira los registros de la revisión fallida
   (`az containerapp logs show`) y corrige con un PR nuevo.
 - `revertir falló: seguir 5.11`: vuelve a la etiqueta anterior a mano con 5.11.
+
+### 5.15 Cambio de dominio al entorno compartido (spec 014)
+
+Lo ejecuta el propietario en una ventana tranquila. Pasos, comprobaciones y punto de parada:
+`specs/014-shared-container-environment/contracts/domain-switch.md`; la copia con los valores reales está en
+`local/domain-switch.md`. En resumen:
+
+1. Sin fusiones en marcha, apunta `DEPLOY_APP` y `DEPLOY_JOB` a la app nueva y repite el último despliegue de `main`.
+2. Añade el dominio a la app nueva y pide el certificado en el entorno compartido, antes de tocar el CNAME.
+3. Enlaza el certificado y compruébalo con `curl --resolve`.
+4. Cambia el CNAME. El TXT `asuid` no cambia.
+
+**Vuelta atrás**: CNAME a la app anterior, los dos secretos a los nombres anteriores y, si hubo una versión nueva entre medias,
+esa misma imagen en la app anterior.
+
+**Retirada**, al menos 7 días después y recurso a recurso: app anterior, job anterior, su entorno (con el certificado), su
+subred, y su URI de redirección y secreto en el registro de inicio de sesión. Se conservan las dos identidades y la storage
+con su endpoint privado.

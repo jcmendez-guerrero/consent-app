@@ -5,6 +5,8 @@ dist
 .env*
 migration-reports
 specs
+infra
+local
 tests
 .claude
 *.log
