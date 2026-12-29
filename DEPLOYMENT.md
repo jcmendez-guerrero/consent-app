@@ -567,7 +567,8 @@ gh secret set DEPLOY_JOB --body "$JOB"
 El 2026-12-26 el propietario apuntó el CNAME a la app nueva y pidió eliminar la app anterior, su job, su entorno y su subred.
 **No se puede volver a la app anterior**: si una versión falla, se vuelve a la imagen previa con 5.11.
 
-El dominio solo responde cuando está añadido a la app nueva y tiene certificado. El TXT `asuid` no cambia:
+Desde el 2026-12-29 consta que el dominio funciona en la app nueva, con certificado válido. Si hubiera que volver a vincularlo
+(el TXT `asuid` no cambia):
 
 ```bash
 az containerapp hostname add -g $RG -n $APP --hostname $DOMAIN
@@ -575,7 +576,7 @@ az containerapp hostname bind -g $RG -n $APP --hostname $DOMAIN --environment $E
 curl -sS -o /dev/null -w '%{http_code}\n' https://$DOMAIN/api/clientes   # 401, sin error de certificado
 ```
 
-Mientras tanto, la app se usa en `https://$APP_FQDN`.
+Si el dominio falla, la app también responde en `https://$APP_FQDN`.
 
-**Queda por retirar**, con el dominio ya funcionando: la URI de redirección y el secreto (`container-apps-neu`) de la app
+**Queda por retirar**: la URI de redirección y el secreto (`container-apps-neu`) de la app
 anterior en el registro de inicio de sesión. Se conservan las dos identidades y la storage con su endpoint privado.
