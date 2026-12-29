@@ -12,9 +12,9 @@
 ## Inputs
 
 - Repository variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` ([data-model.md](../data-model.md)).
-- Fixed names in the job's `env` (from `DEPLOYMENT.md` 5.1): resource group `azu-rg-app-consent-np-01`, registry
-  `azuacrsharedmaxnp01`, app `azu-ca-consent-np-01`, job `azu-caj-consent-ops-np-01`, repository `consent-app`.
-- No repository secrets.
+- Repository secrets `DEPLOY_RG`, `DEPLOY_ACR`, `DEPLOY_APP` and `DEPLOY_JOB`: the release target, since spec 014
+  ([release-target.md](../../014-shared-container-environment/contracts/release-target.md)). They are not credentials.
+- Fixed name: repository `consent-app`.
 
 ## Permissions
 
@@ -32,6 +32,7 @@ Workflow-level group `CI-main`, shared by all `main` runs, never cancelled by a 
 
 | # | Step | Fails the run when | Production after failure |
 |---|---|---|---|
+| 0 | Check the release target | any `DEPLOY_*` secret is empty | untouched |
 | 1 | Checkout `github.sha` | checkout error | untouched |
 | 2 | Azure login (OIDC) | token refused | untouched |
 | 3 | Build and push `consent-app:<tag>` | build error | untouched |
